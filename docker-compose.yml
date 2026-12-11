@@ -6,7 +6,7 @@ services:
       SQLITE_PATH: /data/db.sqlite3
     volumes:
       - sqlite:/data
-    command: python manage.py migrate --noinput
+    command: ["sh", "-c", "python manage.py makemigrations --check --dry-run && exec python manage.py migrate --noinput"]
   web:
     build: .
     env_file: .env

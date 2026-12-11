@@ -103,6 +103,12 @@ def exercise_client_flow(page: Page, url: str, today: str, tomorrow: str) -> Non
     for label in ("Email", "Materie", "Contatto genitore"):
         expect(form.get_by_label(label, exact=True)).to_have_count(0)
     assert_centered(form, page)
+    page.route("**/api/clients/", lambda route: route.fulfill(
+        status=500, content_type="text/html", body="<h1>Server error</h1>",
+    ), times=1)
+    form.get_by_role("button", name="Salva").click()
+    expect(form.get_by_role("alert")).to_have_text("Il server non ha completato la richiesta (HTTP 500).")
+    expect(form.get_by_label("Tariffa oraria", exact=False)).to_have_value("25")
     form.get_by_role("button", name="Salva").click()
     expect(page.get_by_role("heading", name="Ada Rossi")).to_be_visible()
     ada = page.locator("#clients-panel article").filter(has_text="Ada Rossi")

@@ -151,10 +151,28 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
     const headers = { Accept: "application/json" };
     if (method !== "GET") headers["X-CSRFToken"] = document.querySelector("[name=csrfmiddlewaretoken]").value;
     if (data) headers["Content-Type"] = "application/json";
-    const response = await fetch(path, { method, headers, body: data ? JSON.stringify(data) : undefined, cache: "no-store" });
+    let response;
+    try {
+      response = await fetch(path, { method, headers, body: data ? JSON.stringify(data) : undefined, cache: "no-store" });
+    } catch {
+      throw new Error("Impossibile raggiungere il server. Controlla la connessione e riprova.");
+    }
     if (response.status === 204) return null;
-    const result = await response.json();
-    if (!response.ok) throw new Error(explain(result) || "Operazione non riuscita.");
+    const type = response.headers.get("content-type") || "";
+    const serverError = `Il server non ha completato la richiesta (HTTP ${response.status}).`;
+    if (!type.includes("application/json") || response.redirected) {
+      if (response.status === 403 || new URL(response.url, location.href).pathname === "/login/") {
+        throw new Error("Ricarica la pagina e accedi di nuovo se richiesto.");
+      }
+      throw new Error(serverError);
+    }
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new Error(serverError);
+    }
+    if (!response.ok) throw new Error(explain(result) || serverError);
     return result;
   },
   async refresh() {
