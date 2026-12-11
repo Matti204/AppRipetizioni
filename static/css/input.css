@@ -17,6 +17,73 @@ body, .app-dialog, .app-dialog button, .tap-target { touch-action: manipulation;
 .day-header { background: var(--bs-body-bg); border-bottom: 1px solid var(--bs-border-color); }
 .day-title { font-size: clamp(1rem, 4vw, 1.3rem); }
 .agenda { max-width: 48rem; margin-inline: auto; }
+
+.agenda-views {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .25rem;
+  padding: .25rem;
+  background: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: .75rem;
+}
+.agenda-view-button { min-width: 0; font-size: .875rem; border-radius: .5rem; }
+.agenda-view-button[aria-pressed="true"] {
+  background: var(--bs-body-bg);
+  border-color: var(--bs-border-color);
+  color: var(--bs-primary-text-emphasis);
+  font-weight: 600;
+}
+.agenda-overview {
+  border: 1px solid var(--bs-border-color);
+  border-radius: .75rem;
+  padding: .25rem;
+}
+.agenda-weekdays, .agenda-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: .15rem;
+}
+.agenda-weekdays {
+  padding-block: .35rem;
+  color: var(--bs-secondary-color);
+  text-align: center;
+  font-size: .75rem;
+}
+.agenda-day {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .15rem;
+  padding: .15rem 0;
+  min-width: 0;
+  min-height: 47px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.agenda-day:hover { background: var(--bs-tertiary-bg); }
+.agenda-day-outside { color: var(--bs-secondary-color); }
+.agenda-day[aria-current="date"] time { font-weight: 700; text-decoration: underline; }
+.agenda-day[aria-pressed="true"] {
+  background: var(--bs-primary-bg-subtle);
+  border-color: var(--bs-primary-border-subtle);
+  color: var(--bs-primary-text-emphasis);
+}
+.agenda-day-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .2rem;
+  height: .7rem;
+  color: var(--bs-primary-text-emphasis);
+}
+.agenda-marker-bar {
+  width: .65rem;
+  height: .2rem;
+  border-radius: 1rem;
+  background: currentColor;
+}
+.agenda-marker-count { font-size: .65rem; font-weight: 600; }
 .agenda-table { table-layout: fixed; }
 .agenda-time { width: 4.3rem; font-variant-numeric: tabular-nums; }
 .agenda-table th, .agenda-table td { min-height: 3rem; }

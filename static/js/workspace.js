@@ -4,6 +4,24 @@ const dateFormat = new Intl.DateTimeFormat("it-IT", {
 const dayFormat = new Intl.DateTimeFormat("it-IT", {
   timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric",
 });
+const monthFormat = new Intl.DateTimeFormat("it-IT", {
+  timeZone: "UTC", month: "long", year: "numeric",
+});
+const weekFormat = new Intl.DateTimeFormat("it-IT", {
+  timeZone: "UTC", day: "numeric", month: "short", year: "numeric",
+});
+const agendaViews = { day: "Giorno", week: "Settimana", month: "Mese" };
+const weekdays = [["Lun", "Luned?"], ["Mar", "Marted?"], ["Mer", "Mercoled?"],
+  ["Gio", "Gioved?"], ["Ven", "Venerd?"], ["Sab", "Sabato"], ["Dom", "Domenica"]];
+
+function calendarDate(day) {
+  return new Date(day + "T12:00:00Z");
+}
+
+function isoDay(date) {
+  return date.toISOString().slice(0, 10);
+}
+
 const currency = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 const modes = [["online", "Online"], ["home", "A domicilio"]];
 const statuses = [["scheduled", "Programmata"], ["completed", "Completata"], ["cancelled", "Annullata"]];
@@ -62,6 +80,7 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
     ["repeat_interval", "Intervallo in settimane", "number"], note,
   ],
   page: "agenda", menuOpen: false, selectedDay: localInput(new Date()).slice(0, 10), kind: "", records: { clients: [], lessons: [], payments: [] },
+  agendaView: "day", agendaViews, weekdays,
   stats: {}, period: "month", start: "", end: "", busy: false, saving: false, error: "",
   notice: "", reportError: "", formError: "", query: "", archived: false, draft: {}, allocations: {}, detail: null,
   dark: localStorage.getItem("ripetizioni-theme") === "dark",
@@ -96,16 +115,86 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
   lessonTitle(row) { return row?.subject || row?.client_name || "Lezione"; },
   lessonStatusLabel(value) { return statuses.find(([status]) => status === value)?.[1] || ""; },
   modeLabel(value) { return modes.find(([mode]) => mode === value)?.[1] || ""; },
-  shiftDay(offset) { this.selectedDay = this.offsetDay(this.selectedDay, offset); },
   offsetDay(day, offset) {
-    const date = new Date(day + "T12:00:00Z");
+    const date = calendarDate(day);
     date.setUTCDate(date.getUTCDate() + offset);
-    return date.toISOString().slice(0, 10);
+    return isoDay(date);
+  },
+  weekStart(day) {
+    const weekday = calendarDate(day).getUTCDay();
+    return this.offsetDay(day, -((weekday + 6) % 7));
+  },
+  shiftAgenda(offset) {
+    if (this.agendaView === "month") {
+      const current = calendarDate(this.selectedDay);
+      const target = new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth() + offset, 1, 12));
+      const last = new Date(target);
+      last.setUTCMonth(last.getUTCMonth() + 1, 0);
+      target.setUTCDate(Math.min(current.getUTCDate(), last.getUTCDate()));
+      this.selectedDay = isoDay(target);
+      return;
+    }
+    this.selectedDay = this.offsetDay(this.selectedDay, offset * (this.agendaView === "week" ? 7 : 1));
+  },
+  get agendaPeriodLabel() {
+    const date = calendarDate(this.selectedDay);
+    if (this.agendaView === "month") {
+      const label = monthFormat.format(date);
+      return label[0].toLocaleUpperCase("it") + label.slice(1);
+    }
+    const start = this.weekStart(this.selectedDay);
+    const from = calendarDate(start);
+    const to = calendarDate(this.offsetDay(start, 6));
+    if (typeof weekFormat.formatRange === "function") return weekFormat.formatRange(from, to);
+    return weekFormat.format(from) + " ? " + weekFormat.format(to);
+  },
+  agendaArrowLabel(direction) {
+    const labels = {
+      day: ["Giorno precedente", "Giorno successivo"],
+      week: ["Settimana precedente", "Settimana successiva"],
+      month: ["Mese precedente", "Mese successivo"],
+    };
+    return labels[this.agendaView][direction > 0 ? 1 : 0];
+  },
+  get lessonsByDay() {
+    const groups = new Map();
+    for (const lesson of this.records.lessons) {
+      const day = localInput(lesson.start).slice(0, 10);
+      if (!groups.has(day)) groups.set(day, []);
+      groups.get(day).push(lesson);
+    }
+    return groups;
+  },
+  get agendaDays() {
+    if (this.agendaView === "day") return [];
+    const month = this.selectedDay.slice(0, 7);
+    const first = this.agendaView === "week" ? this.selectedDay : month + "-01";
+    const start = this.weekStart(first);
+    const groups = this.lessonsByDay;
+    const today = this.today();
+    let size = 7;
+    if (this.agendaView === "month") {
+      const last = calendarDate(first);
+      last.setUTCMonth(last.getUTCMonth() + 1, 0);
+      const end = this.offsetDay(this.weekStart(isoDay(last)), 6);
+      size = (calendarDate(end) - calendarDate(start)) / 86400000 + 1;
+    }
+    return Array.from({ length: size }, (_, index) => {
+      const day = this.offsetDay(start, index);
+      const count = (groups.get(day) || []).filter(lesson => lesson.status !== "cancelled").length;
+      return {
+        day, count, number: Number(day.slice(-2)), today: day === today,
+        outside: this.agendaView === "month" && !day.startsWith(month),
+        label: this.dayLabel(day) + ", " + this.lessonCountLabel(count),
+      };
+    });
+  },
+  lessonCountLabel(count) {
+    if (!count) return "Nessuna lezione";
+    return count + (count === 1 ? " lezione" : " lezioni");
   },
   get dayLessons() {
-    return this.records.lessons
-      .filter(row => localInput(row.start).slice(0, 10) === this.selectedDay)
-      .sort((left, right) => new Date(left.start) - new Date(right.start));
+    return (this.lessonsByDay.get(this.selectedDay) || []).sort((left, right) => new Date(left.start) - new Date(right.start));
   },
   get hourSlots() {
     const byHour = new Map();

@@ -36,3 +36,5 @@ Entità previste: Client (UUID, owner, contatti, tariffe e archiviazione); Lesso
 - Accesso PWA verificato a livello Django: opzione di sessione persistente per 30 giorni su dispositivo personale, scadenza alla chiusura senza opzione e revoca al logout. Ultima suite locale: 8 test superati. Riapertura della PWA su iPhone fisico da verificare.
 
 - Moduli semplificati e modali centrati su telefono. Tariffa unica, prezzo per 90 minuti e creazione lezioni senza materia verificati con migrazioni locali e test API e Chromium.
+
+- Agenda con viste Giorno, Settimana e Mese, indicatori delle lezioni e selezione delle date. Verificate navigazione e resa a 360 px in Chromium; 9 test superati.

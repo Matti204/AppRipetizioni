@@ -1,17 +1,47 @@
 <section class="agenda" x-show.important="page === 'agenda'" aria-label="Agenda giornaliera">
   <div class="day-header d-grid gap-2 rounded-top-3 p-2 p-sm-3">
-    <div class="d-flex align-items-center justify-content-between gap-2">
-      <button type="button" class="btn btn-outline-secondary tap-target" aria-label="Giorno precedente"
-              @click="shiftDay(-1)"><span aria-hidden="true">&lsaquo;</span></button>
-      <h2 class="day-title m-0 fw-semibold text-center" aria-live="polite">
-        <time :datetime="selectedDay" x-text="dayLabel(selectedDay)"></time>
-      </h2>
-      <button type="button" class="btn btn-outline-secondary tap-target" aria-label="Giorno successivo"
-              @click="shiftDay(1)"><span aria-hidden="true">&rsaquo;</span></button>
+    <div class="agenda-views" role="group" aria-label="Visualizzazione agenda">
+      <template x-for="[key, label] in Object.entries(agendaViews)" :key="key">
+        <button type="button" class="btn agenda-view-button tap-target" :aria-pressed="agendaView === key"
+                @click="agendaView = key" x-text="label"></button>
+      </template>
     </div>
-    <div class="d-flex align-items-center justify-content-between px-1">
-      <span class="small text-body-secondary" x-show.important="!busy"
-            x-text="dayLessons.length ? dayLessons.length + (dayLessons.length === 1 ? ' lezione' : ' lezioni') : 'Nessuna lezione'"></span>
+    <div class="d-flex align-items-center justify-content-between gap-2">
+      <button type="button" class="btn btn-outline-secondary tap-target" :aria-label="agendaArrowLabel(-1)"
+              @click="shiftAgenda(-1)"><span aria-hidden="true">&lsaquo;</span></button>
+      <h2 class="day-title m-0 fw-semibold text-center" aria-live="polite">
+        <time x-show="agendaView === 'day'" :datetime="selectedDay" x-text="dayLabel(selectedDay)"></time>
+        <span x-show="agendaView !== 'day'" x-text="agendaView === 'day' ? '' : agendaPeriodLabel"></span>
+      </h2>
+      <button type="button" class="btn btn-outline-secondary tap-target" :aria-label="agendaArrowLabel(1)"
+              @click="shiftAgenda(1)"><span aria-hidden="true">&rsaquo;</span></button>
+    </div>
+    <div x-show.important="agendaView !== 'day'" class="agenda-overview">
+      <div class="agenda-weekdays" aria-hidden="true">
+        <template x-for="[short, name] in weekdays" :key="name">
+          <span x-text="short"></span>
+        </template>
+      </div>
+      <div class="agenda-days" role="group" :aria-label="'Giorni del periodo: ' + agendaPeriodLabel">
+        <template x-for="cell in agendaDays" :key="cell.day">
+          <button type="button" class="btn agenda-day" :data-date="cell.day" :data-count="cell.count"
+                  :class="{ 'agenda-day-outside': cell.outside }"
+                  :aria-label="cell.label" :aria-pressed="selectedDay === cell.day"
+                  :aria-current="cell.today ? 'date' : null" @click="selectedDay = cell.day">
+            <time :datetime="cell.day" x-text="cell.number"></time>
+            <span class="agenda-day-marker" aria-hidden="true">
+              <span class="agenda-marker-bar" x-show="cell.count"></span>
+              <span class="agenda-marker-count" x-show="cell.count > 1" x-text="cell.count"></span>
+            </span>
+          </button>
+        </template>
+      </div>
+    </div>
+    <div class="d-flex align-items-center justify-content-between gap-2 px-1">
+      <div>
+        <h3 class="h6 mb-1" x-show="agendaView !== 'day'"><time :datetime="selectedDay" x-text="dayLabel(selectedDay)"></time></h3>
+        <span class="small text-body-secondary" x-show.important="!busy" x-text="lessonCountLabel(dayLessons.length)"></span>
+      </div>
       <button type="button" class="btn btn-sm btn-outline-primary ms-auto tap-target"
               x-show.important="selectedDay !== today()" @click="selectedDay = today()">Oggi</button>
     </div>
