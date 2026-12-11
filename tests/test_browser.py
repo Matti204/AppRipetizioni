@@ -124,6 +124,19 @@ def exercise_client_flow(page: Page, url: str, today: str, tomorrow: str) -> Non
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert not errors
 
+    expect(page.locator("script[src*='workspace.js?v=']")).to_have_count(1)
+    page.route("**/api/statistics/?*", lambda route: route.fulfill(
+        status=500, content_type="text/html", body="<h1>Server error</h1>",
+    ), times=1)
+    page.get_by_role("button", name="Apri menu").click()
+    page.get_by_role("button", name="Dashboard", exact=True).click()
+    report_error = page.get_by_role("alert").filter(has_text="HTTP 500")
+    expect(report_error).to_be_visible()
+    report_error.get_by_role("button", name="Riprova").click()
+    expect(report_error).to_be_hidden()
+    expect(page.locator("canvas[aria-label='Grafico degli incassi']")).to_be_visible()
+    assert not errors
+
     manifest = page.request.get(url + "/static/manifest.webmanifest")
     assert manifest.json()["display"] == "standalone"
     page.wait_for_function("navigator.serviceWorker.controller !== null")

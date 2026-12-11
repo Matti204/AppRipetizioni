@@ -3,7 +3,7 @@
 <script defer src="{% static 'vendor/calendar.js' %}"></script>
 <script defer src="{% static 'vendor/calendar-it.js' %}"></script>
 <script defer src="{% static 'vendor/chart.js' %}"></script>
-<script defer src="{% static 'js/workspace.js' %}"></script>
+<script defer src="{% static 'js/workspace.js' %}?v={{ workspace_script_version }}"></script>
 <script defer src="{% static 'vendor/alpine.js' %}"></script>
 {% endblock %}
 {% block body %}
@@ -17,6 +17,10 @@
     {% include "agenda.html" %}
 
     <section x-show.important="['dashboard', 'analytics'].includes(page)" class="d-grid gap-5">
+      <div role="alert" class="alert alert-danger mb-0" x-show="reportError">
+        <p class="mb-2" x-text="reportError"></p>
+        <button type="button" class="btn btn-outline-danger tap-target" @click="refreshReport()">Riprova</button>
+      </div>
       <div class="card p-3 flex-row flex-wrap align-items-end gap-3">
         <label>Periodo
           <select class="form-select" x-model="period" @change="setPeriod()">

@@ -1,4 +1,4 @@
-const cacheName = "ripetizioni-static-v5";
+const cacheName = "ripetizioni-static-v6";
 const assets = [
   "/offline/", "/static/vendor/bootstrap.css", "/static/css/input.css", "/static/vendor/alpine.js",
   "/static/vendor/calendar.js", "/static/vendor/calendar-it.js", "/static/vendor/chart.js",
@@ -23,6 +23,6 @@ self.addEventListener("fetch", event => {
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).catch(() => caches.match("/offline/")));
   } else if (assets.includes(url.pathname) && url.pathname.startsWith("/static/")) {
-    event.respondWith(fetch(request).catch(() => caches.match(url.pathname)));
+    event.respondWith(fetch(request).catch(() => caches.match(request)));
   }
 });

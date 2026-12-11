@@ -63,7 +63,7 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
   ],
   page: "agenda", menuOpen: false, selectedDay: localInput(new Date()).slice(0, 10), kind: "", records: { clients: [], lessons: [], payments: [] },
   stats: {}, period: "month", start: "", end: "", busy: false, saving: false, error: "",
-  notice: "", formError: "", query: "", archived: false, draft: {}, allocations: {}, detail: null,
+  notice: "", reportError: "", formError: "", query: "", archived: false, draft: {}, allocations: {}, detail: null,
   dark: localStorage.getItem("ripetizioni-theme") === "dark",
   paymentMethods, activeLessonId: null, settling: false, settlementMethod: "cash",
   lessonActionBusy: false, lessonActionError: "",
@@ -180,6 +180,7 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
     try {
       const entries = await Promise.all(Object.keys(this.records).map(async key => [key, await this.api("/api/" + key + "/")]));
       this.records = Object.fromEntries(entries);
+      this.error = "";
       calendar?.refetchEvents();
     } catch (error) {
       this.error = error.message;
@@ -208,11 +209,18 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
     await this.refreshReport();
   },
   async refreshReport() {
+    const url = this.statsUrl();
+    let stats;
     try {
-      const url = this.statsUrl();
-      const stats = await this.api(url);
-      if (url !== this.statsUrl()) return;
-      this.stats = stats;
+      stats = await this.api(url);
+    } catch (error) {
+      if (url === this.statsUrl()) this.reportError = error.message;
+      return;
+    }
+    if (url !== this.statsUrl()) return;
+    this.stats = stats;
+    this.reportError = "";
+    try {
       const entries = Object.entries(stats.receipts);
       chart?.destroy();
       chart = new Chart(this.$refs.chart, {
@@ -223,7 +231,9 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
         options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
           scales: { y: { beginAtZero: true, ticks: { callback: value => this.euro(value) } } } },
       });
-    } catch (error) { this.error = error.message; }
+    } catch {
+      this.reportError = "Il grafico degli incassi non si ? caricato. Puoi riprovare.";
+    }
   },
   navigate(page) {
     this.menuOpen = false;
