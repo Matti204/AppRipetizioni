@@ -45,7 +45,7 @@
         <h2 class="h6 fw-bold">Oggi e prossimi appuntamenti</h2>
         <p class="text-body-secondary" x-show.important="!upcoming.length">Nessun appuntamento in programma.</p>
         <template x-for="row in upcoming" :key="row.id">
-          <button class="btn btn-outline-secondary tap-target text-start" @click="edit('lessons', row)" x-text="row.subject + ' · ' + row.client_name + ' · ' + dateTime(row.start)"></button>
+          <button class="btn btn-outline-secondary tap-target text-start" @click="edit('lessons', row)" x-text="row.client_name + ' · ' + dateTime(row.start)"></button>
         </template>
       </article>
     </section>
@@ -59,7 +59,7 @@
       <p class="card p-3 text-body-secondary" x-show.important="!visibleClients.length">Nessun cliente corrispondente.</p>
       <template x-for="row in visibleClients" :key="row.id">
         <article class="card p-3 flex-row flex-wrap align-items-center justify-content-between gap-3">
-          <div><h2 class="h6 fw-bold" x-text="row.first_name + ' ' + row.last_name"></h2><p class="text-body-secondary" x-text="row.subjects || row.email"></p></div>
+          <div><h2 class="h6 fw-bold" x-text="row.first_name + ' ' + row.last_name"></h2><p class="text-body-secondary" x-text="row.phone || row.address"></p></div>
           <div class="d-flex gap-2">
             <button class="btn btn-outline-secondary tap-target" @click="showClient(row)">Dettaglio</button><button class="btn btn-outline-secondary tap-target" @click="edit('clients', row)">Modifica</button>
           </div>
@@ -95,11 +95,11 @@
   <dialog x-ref="detail" class="app-dialog shadow">
     <div class="d-grid gap-3 p-3" x-show.important="detail">
       <h2 class="h5 fw-bold" x-text="detail?.first_name + ' ' + detail?.last_name"></h2>
-      <p x-text="[detail?.phone, detail?.email, detail?.address, detail?.parent_contact].filter(Boolean).join(' · ')"></p>
+      <p x-text="[detail?.phone, detail?.address].filter(Boolean).join(' · ')"></p>
       <p class="text-body-secondary" x-text="detail?.notes"></p>
       <h3 class="h6 fw-bold">Lezioni</h3>
       <template x-for="row in records.lessons.filter(item => item.client === detail?.id)" :key="row.id">
-        <button class="btn btn-outline-secondary tap-target text-start" @click="$refs.detail.close(); edit('lessons', row)" x-text="row.subject + ' · ' + dateTime(row.start) + ' · ' + paymentLabels[row.payment_status]"></button>
+        <button class="btn btn-outline-secondary tap-target text-start" @click="$refs.detail.close(); edit('lessons', row)" x-text="dateTime(row.start) + ' · ' + paymentLabels[row.payment_status]"></button>
       </template>
       <h3 class="h6 fw-bold">Pagamenti</h3>
       <template x-for="row in records.payments.filter(item => item.client === detail?.id)" :key="row.id">
@@ -132,6 +132,10 @@
           </label>
         </template>
       </div>
+      <div class="d-flex flex-wrap gap-2 mt-3" x-show.important="kind === 'lessons'">
+        <button type="button" class="btn btn-outline-secondary tap-target" @click="suggestEnd(60)">1 ora</button>
+        <button type="button" class="btn btn-outline-secondary tap-target" @click="suggestEnd(90)">1 ora e mezza</button>
+      </div>
       <details class="mt-3" x-show.important="kind === 'lessons'">
         <summary class="py-2 fw-semibold">Altre opzioni</summary>
         <div class="field-grid">
@@ -153,7 +157,7 @@
         <fieldset class="d-grid gap-2"><legend>Quote per lezione (facoltative)</legend>
           <template x-for="lesson in eligibleLessons" :key="lesson.id">
             <label class="d-grid gap-1">
-              <span x-text="dateTime(lesson.start) + ' · ' + lesson.subject + ' · ' + euro(lesson.amount)"></span>
+              <span x-text="dateTime(lesson.start) + ' · ' + euro(lesson.amount)"></span>
               <input class="form-control" type="number" min="0" step=".01" x-model="allocations[lesson.id]" aria-label="Quota in euro">
             </label>
           </template>

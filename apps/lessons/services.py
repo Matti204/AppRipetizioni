@@ -24,9 +24,10 @@ def prepare_lesson(owner, attrs: dict, previous: Lesson | None = None) -> dict:
         overlapping = overlapping.exclude(pk=previous.pk)
     if status != Lesson.Status.CANCELLED and overlapping.exists():
         raise ValidationError({"start": "L'orario si sovrappone a un'altra lezione."})
-    rate = value("rate", client.hourly_rate)
+    original_rate = previous.rate if previous else client.hourly_rate
+    rate = value("rate", original_rate)
     rate_90 = previous.rate_90 if previous else client.rate_90
-    if "rate" in attrs and (attrs["rate"] != previous.rate if previous else rate != client.hourly_rate):
+    if rate != original_rate:
         rate_90 = None
     amount = lesson_price(start, end, rate, value("fixed_price"), rate_90)
     if previous:

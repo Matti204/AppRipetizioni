@@ -37,8 +37,9 @@
                       <span aria-hidden="true">&ndash;</span>
                       <time :datetime="lesson.end" x-text="timeLabel(lesson.end)"></time>
                     </span>
-                    <strong class="d-block" x-text="lesson.subject"></strong>
-                    <span class="d-block small" x-text="lesson.client_name + ' · ' + modeLabel(lesson.mode)"></span>
+                    <strong class="d-block" x-text="lessonTitle(lesson)"></strong>
+                    <span class="d-block small" x-show.important="lesson.subject" x-text="lesson.client_name + ' · ' + modeLabel(lesson.mode)"></span>
+                    <span class="d-block small" x-show.important="!lesson.subject" x-text="modeLabel(lesson.mode)"></span>
                     <span class="d-block small fw-semibold"
                           x-show.important="lesson.payment_status === 'paid' && Number(lesson.paid) > 0">Saldata</span>
                     <span class="d-block small fw-semibold" x-show.important="lesson.status !== 'scheduled'"

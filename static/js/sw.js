@@ -1,4 +1,4 @@
-const cacheName = "ripetizioni-static-v3";
+const cacheName = "ripetizioni-static-v4";
 const assets = [
   "/offline/", "/static/vendor/bootstrap.css", "/static/css/input.css", "/static/vendor/alpine.js",
   "/static/vendor/calendar.js", "/static/vendor/calendar-it.js", "/static/vendor/chart.js",

@@ -36,17 +36,16 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
   fields: {
     clients: [
       ["first_name", "Nome", "text", null, true], ["last_name", "Cognome", "text", null, true],
-      ["email", "Email", "email"], ["phone", "Telefono", "tel"], ["address", "Indirizzo", "text"],
-      ["parent_contact", "Contatto genitore", "text"], ["subjects", "Materie", "text"],
-      ["online_rate", "Tariffa online (\u20ac / ora)", "number", null, true],
-      ["home_rate", "Tariffa a domicilio (\u20ac / ora)", "number", null, true],
+      ["phone", "Telefono", "tel"], ["address", "Indirizzo", "text"],
+      ["hourly_rate", "Tariffa oraria (\u20ac)", "number", null, true],
+      ["rate_90", "Prezzo per 90 minuti (\u20ac)", "number"],
       ["default_minutes", "Durata abituale (min)", "number", null, true],
       ["preferred_mode", "Modalit\xe0 preferita", "select", modes, true], note,
     ],
     lessons: [
       ["lessonDay", "Giorno", "date", null, true],
       ["lessonStart", "Inizio", "time", null, true], ["lessonEnd", "Fine", "time", null, true],
-      ["client", "Cliente", "select", "clients", true], ["subject", "Materia", "text", null, true],
+      ["client", "Cliente", "select", "clients", true],
       ["mode", "Modalit\u00e0", "select", modes, true],
     ],
     payments: [
@@ -94,6 +93,7 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
     const cents = amount => Math.round(Number(amount) * 100);
     return Math.max(0, cents(this.activeLesson.amount) - cents(this.activeLesson.paid)) / 100;
   },
+  lessonTitle(row) { return row?.subject || row?.client_name || "Lezione"; },
   lessonStatusLabel(value) { return statuses.find(([status]) => status === value)?.[1] || ""; },
   modeLabel(value) { return modes.find(([mode]) => mode === value)?.[1] || ""; },
   shiftDay(offset) { this.selectedDay = this.offsetDay(this.selectedDay, offset); },
@@ -129,7 +129,7 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
   get visibleClients() {
     const query = this.query.trim().toLocaleLowerCase("it");
     return this.records.clients.filter(row => row.archived === this.archived &&
-      [row.first_name, row.last_name, row.subjects, row.email, row.phone].join(" ").toLocaleLowerCase("it").includes(query));
+      [row.first_name, row.last_name, row.phone, row.address].join(" ").toLocaleLowerCase("it").includes(query));
   },
   get upcoming() {
     const today = localInput(new Date()).slice(0, 10);
@@ -223,7 +223,7 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
       footerToolbar: { center: "timeGridDay,timeGridWeek,dayGridMonth,listWeek" },
       editable: true, selectable: true, nowIndicator: true,
       events: (_info, success) => success(this.records.lessons.map(row => ({
-        id: row.id, title: row.subject + " \xb7 " + row.client_name,
+        id: row.id, title: row.subject ? row.subject + " \xb7 " + row.client_name : row.client_name,
         start: localInput(row.start), end: localInput(row.end), editable: row.status !== "cancelled",
         color: row.status === "cancelled" ? "#64748b" : row.status === "completed" ? "#087f67" : "#3948c9",
       }))),
@@ -332,15 +332,11 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
     if (this.kind === "lessons" && key === "lessonStart" && !this.draft.id) {
       this.suggestEnd(this.records.clients.find(row => row.id === this.draft.client)?.default_minutes || 60);
     }
-    if (this.kind !== "lessons" || this.draft.id || !["client", "mode"].includes(key)) return;
+    if (this.kind !== "lessons" || this.draft.id || key !== "client") return;
     const client = this.records.clients.find(row => row.id === this.draft.client);
     if (!client) return;
-    if (key === "client") {
-      this.draft.mode = client.preferred_mode;
-      if (!this.draft.subject) this.draft.subject = client.subjects.split(",")[0].trim();
-      this.suggestEnd(client.default_minutes);
-    }
-    this.draft.rate = this.draft.mode === "home" ? client.home_rate : client.online_rate;
+    this.draft.mode = client.preferred_mode;
+    this.suggestEnd(client.default_minutes);
   },
   suggestEnd(minutes) {
     if (!this.draft.lessonDay || !this.draft.lessonStart) return;
@@ -368,7 +364,9 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
       delete data.lessonStart;
       delete data.lessonEnd;
     }
-    if (data.fixed_price === "") data.fixed_price = null;
+    for (const key of ["fixed_price", "rate_90"]) {
+      if (data[key] === "") data[key] = null;
+    }
     if (this.kind === "payments") data.allocations = Object.entries(this.allocations)
       .filter(([, amount]) => Number(amount) > 0).map(([lesson, amount]) => ({ lesson, amount: String(amount) }));
     if (this.draft.id) data.version = this.draft.version;

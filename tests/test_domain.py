@@ -16,7 +16,7 @@ def api(django_user_model):
 
 def student(api):
     response = api.post("/api/clients/", {
-        "first_name": "Ada", "last_name": "Rossi", "online_rate": "30.00", "home_rate": "45.00",
+        "first_name": "Ada", "last_name": "Rossi", "hourly_rate": "30.00",
     }, format="json")
     assert response.status_code == 201, response.data
     return response.data
@@ -52,7 +52,7 @@ def test_recurrence_overlap_and_rate_snapshot(api):
     assert first["amount"] == "45.00"
     assert first["series"]
     assert lesson(api, cid).status_code == 400
-    assert api.patch(f"/api/clients/{cid}/", {"online_rate": "60.00"}, format="json").status_code == 200
+    assert api.patch(f"/api/clients/{cid}/", {"hourly_rate": "60.00"}, format="json").status_code == 200
     updated = api.patch(f"/api/lessons/{first['id']}/", {"notes": "Esercizi", "version": 1}, format="json")
     assert updated.data["rate"] == "30.00"
     assert updated.data["version"] == 2
@@ -90,7 +90,7 @@ def test_payment_allocations_and_statistics(api):
 
 def test_uuid_collision_preserves_record(api):
     payload = {"id": str(uuid4()), "first_name": "Anna", "last_name": "Rossi",
-               "online_rate": "30.00", "home_rate": "40.00"}
+               "hourly_rate": "30.00"}
     assert api.post("/api/clients/", payload, format="json").status_code == 201
     assert api.post("/api/clients/", payload, format="json").status_code == 409
     assert len(api.get("/api/clients/").data) == 1
@@ -143,3 +143,25 @@ def test_login_session_persistence(client, django_user_model, settings, remember
         assert reopened.get("/").status_code == 200
         assert client.post("/logout/").status_code == 302
         assert reopened.get("/").status_code == 302
+
+
+def test_single_hourly_rate_and_ninety_minute_price(api):
+    client = student(api)
+    cid = client["id"]
+    assert not {"email", "subjects", "parent_contact", "home_rate"}.intersection(client)
+    assert api.patch(f"/api/clients/{cid}/", {"rate_90": "40.00"}, format="json").status_code == 200
+    base = {"client": cid, "start": "2027-01-11T15:00:00", "end": "2027-01-11T16:30:00"}
+    for mode in ("online", "home"):
+        scheduled = api.post("/api/lessons/", {**base, "mode": mode}, format="json")
+        assert scheduled.status_code == 201, scheduled.data
+        assert scheduled.data["subject"] == ""
+        assert scheduled.data["rate"] == "30.00"
+        assert scheduled.data["amount"] == "40.00"
+        if mode == "online":
+            assert api.delete(f"/api/lessons/{scheduled.data['id']}/").status_code == 204
+
+    url = f"/api/lessons/{scheduled.data['id']}/"
+    assert api.patch(f"/api/clients/{cid}/", {"hourly_rate": "60", "rate_90": "70"}, format="json").status_code == 200
+    assert api.patch(url, {"notes": "Nota"}, format="json").data["amount"] == "40.00"
+    assert api.patch(url, {"end": "2027-01-11T16:00:00"}, format="json").data["amount"] == "30.00"
+    assert api.patch(url, {"end": base["end"], "fixed_price": "55"}, format="json").data["amount"] == "55.00"

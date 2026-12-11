@@ -34,3 +34,5 @@ Entità previste: Client (UUID, owner, contatti, tariffe e archiviazione); Lesso
 - Aggiornamento mobile: Bootstrap 5.3, agenda giornaliera iniziale con navigazione per data, inserimento lezione dal pulsante + e menu superiore.
 
 - Accesso PWA verificato a livello Django: opzione di sessione persistente per 30 giorni su dispositivo personale, scadenza alla chiusura senza opzione e revoca al logout. Ultima suite locale: 8 test superati. Riapertura della PWA su iPhone fisico da verificare.
+
+- Moduli semplificati e modali centrati su telefono. Tariffa unica, prezzo per 90 minuti e creazione lezioni senza materia verificati con migrazioni locali e test API e Chromium.

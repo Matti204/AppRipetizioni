@@ -1,8 +1,8 @@
 <dialog x-ref="lessonActions" class="app-dialog shadow" aria-labelledby="lesson-actions-title">
   <div class="p-3 p-sm-4">
-    <h2 id="lesson-actions-title" class="h5 fw-bold mb-1" x-text="activeLesson?.subject"></h2>
+    <h2 id="lesson-actions-title" class="h5 fw-bold mb-1" x-text="lessonTitle(activeLesson)"></h2>
     <p class="text-body-secondary mb-1" x-show="activeLesson"
-       x-text="activeLesson && activeLesson.client_name + ' · ' + dateTime(activeLesson.start)"></p>
+       x-text="activeLesson && (activeLesson.subject ? activeLesson.client_name + ' · ' : '') + dateTime(activeLesson.start)"></p>
     <p class="small mb-3" x-show="activeLesson"
        x-text="activeLesson && lessonStatusLabel(activeLesson.status) + ' · ' + paymentLabels[activeLesson.payment_status]"></p>
     <p class="text-danger" role="alert" x-show="lessonActionError" x-text="lessonActionError"></p>

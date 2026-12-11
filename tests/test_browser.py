@@ -16,7 +16,7 @@ pytestmark = pytest.mark.skipif(
 def test_mobile_client_flow(live_server, django_user_model):
     tutor = django_user_model.objects.create_user(username="tutor", password="browser-test-password")
     client = Client.objects.create(owner=tutor, first_name="Lia", last_name="Verdi",
-                                   online_rate=25, home_rate=35, default_minutes=45)
+                                   hourly_rate=25, rate_90=32, default_minutes=45)
     today = timezone.localdate()
     tomorrow = today + timedelta(days=1)
     for day, hour, subject in ((today, 17, "Fisica"), (today, 10, "Matematica"), (tomorrow, 11, "Inglese")):
@@ -55,16 +55,19 @@ def exercise_client_flow(page: Page, url: str, today: str, tomorrow: str) -> Non
     editor = page.get_by_role("dialog")
     expect(editor.get_by_label("Giorno")).to_have_value(tomorrow)
     editor.get_by_label("Cliente", exact=True).select_option(label="Lia Verdi")
-    editor.get_by_label("Materia").fill("Chimica")
+    expect(editor.get_by_label("Materia", exact=True)).to_have_count(0)
     editor.get_by_label("Inizio").fill("09:30")
     expect(editor.get_by_label("Fine")).to_have_value("10:15")
+    editor.get_by_role("button", name="1 ora e mezza").click()
+    expect(editor.get_by_label("Fine")).to_have_value("11:00")
     editor.get_by_role("button", name="Salva").click()
-    expect(agenda.locator(".lesson-entry strong")).to_have_text(["Chimica", "Inglese"])
+    expect(agenda.locator(".lesson-entry strong")).to_have_text(["Lia Verdi", "Inglese"])
     page.get_by_role("button", name="Oggi", exact=True).click()
     expect(agenda.locator(".day-title time")).to_have_attribute("datetime", today)
 
     agenda.get_by_role("button", name="Matematica", exact=False).click()
     actions = page.get_by_role("dialog")
+    assert_centered(actions, page)
     actions.get_by_role("button", name="Completata", exact=True).click()
     expect(actions.get_by_text("Completata", exact=False).filter(has_text="Da pagare")).to_be_visible()
     actions.get_by_role("button", name="Saldata", exact=True).click()
@@ -76,7 +79,7 @@ def exercise_client_flow(page: Page, url: str, today: str, tomorrow: str) -> Non
 
     agenda.get_by_role("button", name="Fisica", exact=False).click()
     actions.get_by_role("button", name="Modifica", exact=True).click()
-    expect(editor.get_by_label("Materia")).to_have_value("Fisica")
+    expect(editor.get_by_label("Inizio")).to_have_value("17:00")
     editor.get_by_role("button", name="Chiudi", exact=True).click()
     agenda.get_by_role("button", name="Fisica", exact=False).click()
     page.once("dialog", lambda confirm: confirm.accept())
@@ -95,10 +98,17 @@ def exercise_client_flow(page: Page, url: str, today: str, tomorrow: str) -> Non
     form = page.get_by_role("dialog")
     form.get_by_text("Nome", exact=True).locator("..").locator("input").fill("Ada")
     form.get_by_text("Cognome", exact=True).locator("..").locator("input").fill("Rossi")
-    form.get_by_label("Tariffa online", exact=False).fill("25")
-    form.get_by_label("Tariffa a domicilio", exact=False).fill("35")
+    form.get_by_label("Tariffa oraria", exact=False).fill("25")
+    form.get_by_label("Prezzo per 90 minuti", exact=False).fill("35")
+    for label in ("Email", "Materie", "Contatto genitore"):
+        expect(form.get_by_label(label, exact=True)).to_have_count(0)
+    assert_centered(form, page)
     form.get_by_role("button", name="Salva").click()
     expect(page.get_by_role("heading", name="Ada Rossi")).to_be_visible()
+    ada = page.locator("#clients-panel article").filter(has_text="Ada Rossi")
+    ada.get_by_role("button", name="Dettaglio").click()
+    assert_centered(page.get_by_role("dialog"), page)
+    page.get_by_role("dialog").get_by_role("button", name="Chiudi").click()
     page.get_by_role("button", name="Apri menu").click()
     page.get_by_role("button", name="Calendario", exact=True).click()
     expect(page.locator(".fc")).to_be_visible()
@@ -114,3 +124,11 @@ def exercise_client_flow(page: Page, url: str, today: str, tomorrow: str) -> Non
     page.context.set_offline(True)
     page.reload()
     expect(page.get_by_role("heading", name="Connessione assente")).to_be_visible()
+
+def assert_centered(dialog, page: Page) -> None:
+    expect(dialog).to_be_visible()
+    box = dialog.bounding_box()
+    viewport = page.viewport_size
+    assert box is not None and viewport is not None
+    assert abs(box["x"] + box["width"] / 2 - viewport["width"] / 2) <= 2
+    assert abs(box["y"] + box["height"] / 2 - viewport["height"] / 2) <= 2
