@@ -5,7 +5,14 @@
     <h1 class="h3">Ripetizioni</h1>
     <p class="text-body-secondary">Accedi al gestionale con il tuo account.</p>
     {% csrf_token %}
-    {{ form.as_p }}
+    {{ form.non_field_errors }}
+    <p>{{ form.username.label_tag }} {{ form.username }} {{ form.username.errors }}</p>
+    <p>{{ form.password.label_tag }} {{ form.password }} {{ form.password.errors }}</p>
+    <div class="form-check mb-3">
+      {{ form.remember }}
+      <label class="form-check-label" for="{{ form.remember.id_for_label }}">{{ form.remember.label }}</label>
+      <p class="form-text mb-0" id="id_remember_helptext">{{ form.remember.help_text }}</p>
+    </div>
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
     <button class="btn btn-primary tap-target" type="submit">Accedi</button>
   </form>

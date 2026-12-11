@@ -57,7 +57,7 @@ body { background: var(--bs-tertiary-bg); }
 .metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .chart-box { height: 14rem; }
 .login-card { max-width: 26rem; }
-.login-card input:not([type="hidden"]) { display: block; width: 100%; margin-top: .25rem; padding: .5rem; border: 1px solid var(--bs-border-color); border-radius: .375rem; }
+.login-card input:is([type="text"], [type="password"]) { display: block; width: 100%; margin-top: .25rem; padding: .5rem; border: 1px solid var(--bs-border-color); border-radius: .375rem; }
 .fc { --fc-border-color: var(--bs-border-color); --fc-page-bg-color: var(--bs-body-bg); --fc-list-event-hover-bg-color: var(--bs-tertiary-bg); }
 .fc .fc-toolbar { flex-wrap: wrap; gap: .5rem; }
 .fc .fc-toolbar-title { font-size: 1.125rem; }

@@ -121,3 +121,25 @@ def test_settle_lesson_records_only_the_remaining_balance(api, django_user_model
     updated = api.get(f"/api/lessons/{lesson_id}/").data
     assert updated["payment_status"] == "paid"
     assert updated["status"] == "scheduled"
+
+
+@pytest.mark.parametrize("remember", [False, True])
+def test_login_session_persistence(client, django_user_model, settings, remember):
+    from django.test import Client
+
+    django_user_model.objects.create_user(username="pwa-tutor", password="pwa-test-password")
+    credentials = {"username": "pwa-tutor", "password": "pwa-test-password"}
+    if remember:
+        credentials["remember"] = "on"
+    response = client.post("/login/", credentials)
+    assert response.status_code == 302
+    cookie = response.cookies[settings.SESSION_COOKIE_NAME]
+    assert cookie["httponly"]
+    assert cookie["max-age"] == (30 * 24 * 60 * 60 if remember else "")
+    assert client.get("/").status_code == 200
+    if remember:
+        reopened = Client()
+        reopened.cookies[settings.SESSION_COOKIE_NAME] = cookie.value
+        assert reopened.get("/").status_code == 200
+        assert client.post("/logout/").status_code == 302
+        assert reopened.get("/").status_code == 302

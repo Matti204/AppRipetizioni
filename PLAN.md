@@ -32,3 +32,5 @@ Entità previste: Client (UUID, owner, contatti, tariffe e archiviazione); Lesso
 - Ultima esecuzione completa di pytest: 5 test superati, di cui uno Playwright su Chromium a 390 px con rete disattivata per la verifica del fallback.
 
 - Aggiornamento mobile: Bootstrap 5.3, agenda giornaliera iniziale con navigazione per data, inserimento lezione dal pulsante + e menu superiore.
+
+- Accesso PWA verificato a livello Django: opzione di sessione persistente per 30 giorni su dispositivo personale, scadenza alla chiusura senza opzione e revoca al logout. Ultima suite locale: 8 test superati. Riapertura della PWA su iPhone fisico da verificare.

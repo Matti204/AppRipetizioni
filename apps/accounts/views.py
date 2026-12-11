@@ -1,9 +1,30 @@
+from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.views import LoginView
+from django import forms
 from django.contrib.auth.decorators import login_required
 from django.db import connection
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
+
+
+class WorkspaceAuthenticationForm(AuthenticationForm):
+    remember = forms.BooleanField(
+        label="Resta connesso su questo dispositivo",
+        required=False,
+        help_text="Su un dispositivo personale, mantieni l'accesso per 30 giorni.",
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+
+
+class WorkspaceLoginView(LoginView):
+    authentication_form = WorkspaceAuthenticationForm
+
+    def form_valid(self, form: WorkspaceAuthenticationForm) -> HttpResponse:
+        response = super().form_valid(form)
+        self.request.session.set_expiry(30 * 24 * 60 * 60 if form.cleaned_data["remember"] else 0)
+        return response
 
 
 @login_required

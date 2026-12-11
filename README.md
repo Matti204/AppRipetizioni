@@ -26,7 +26,7 @@ Crea una copia SQLite locale con `python manage.py backup_db percorso/backup.sql
 
 ## PWA e test
 
-Su iPhone, apri il sito HTTPS in Safari e seleziona **Condividi → Aggiungi alla schermata Home**. La versione attuale mostra una pagina di recupero se manca la rete. Le operazioni offline e la sincronizzazione dei dati sono ancora da implementare.
+Su iPhone, apri il sito HTTPS in Safari e seleziona **Condividi → Aggiungi alla schermata Home**. Apri l'app dall'icona e accedi una prima volta. Su un dispositivo personale, seleziona **Resta connesso su questo dispositivo** per mantenere la sessione per 30 giorni. L'uscita dall'app tramite **Esci** revoca la sessione. La versione attuale mostra una pagina di recupero se manca la rete. Le operazioni offline e la sincronizzazione dei dati sono ancora da implementare.
 
 ```sh
 python -m playwright install chromium
