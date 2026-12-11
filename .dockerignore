@@ -1,0 +1,10 @@
+.venv
+.env
+.idea
+node_modules
+static/vendor
+staticfiles
+__pycache__
+.pytest_cache
+data/*
+*.sqlite3*

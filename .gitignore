@@ -1,0 +1,12 @@
+.venv/
+.idea/
+__pycache__/
+.pytest_cache/
+.env
+*.sqlite3*
+data/*
+!data/.gitkeep
+staticfiles/
+node_modules/
+static/vendor/
+test-results/

@@ -1,0 +1,415 @@
+const dateFormat = new Intl.DateTimeFormat("it-IT", {
+  timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short",
+});
+const dayFormat = new Intl.DateTimeFormat("it-IT", {
+  timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric",
+});
+const currency = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const modes = [["online", "Online"], ["home", "A domicilio"]];
+const statuses = [["scheduled", "Programmata"], ["completed", "Completata"], ["cancelled", "Annullata"]];
+const paymentMethods = [["cash", "Contanti"], ["transfer", "Bonifico"], ["other", "Altro"]];
+const note = ["notes", "Note", "textarea"];
+let calendar;
+let chart;
+
+function localInput(date) {
+  const values = Object.fromEntries(new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(date)).map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`;
+}
+
+function explain(value) {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map(explain).join(" ");
+  return Object.values(value ?? {}).map(explain).join(" ");
+}
+
+document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
+  tabs: {
+    agenda: "Agenda", clients: "Anagrafica clienti", lessons: "Calendario",
+    payments: "Pagamenti", dashboard: "Dashboard", analytics: "Statistiche", settings: "Impostazioni",
+  },
+  metrics: { received: "Incassato", earned: "Ricavi maturati", expected: "Valore programmato",
+    outstanding: "Da incassare", hours: "Ore di lezione", completed: "Lezioni completate" },
+  fields: {
+    clients: [
+      ["first_name", "Nome", "text", null, true], ["last_name", "Cognome", "text", null, true],
+      ["email", "Email", "email"], ["phone", "Telefono", "tel"], ["address", "Indirizzo", "text"],
+      ["parent_contact", "Contatto genitore", "text"], ["subjects", "Materie", "text"],
+      ["online_rate", "Tariffa online (\u20ac / ora)", "number", null, true],
+      ["home_rate", "Tariffa a domicilio (\u20ac / ora)", "number", null, true],
+      ["default_minutes", "Durata abituale (min)", "number", null, true],
+      ["preferred_mode", "Modalit\xe0 preferita", "select", modes, true], note,
+    ],
+    lessons: [
+      ["lessonDay", "Giorno", "date", null, true],
+      ["lessonStart", "Inizio", "time", null, true], ["lessonEnd", "Fine", "time", null, true],
+      ["client", "Cliente", "select", "clients", true], ["subject", "Materia", "text", null, true],
+      ["mode", "Modalit\u00e0", "select", modes, true],
+    ],
+    payments: [
+      ["client", "Cliente", "select", "clients", true], ["amount", "Importo (\u20ac)", "number", null, true],
+      ["date", "Data", "date", null, true],
+      ["method", "Metodo", "select", paymentMethods, true],
+      note,
+    ],
+  },
+  lessonExtras: [
+    ["status", "Stato", "select", statuses], ["address", "Indirizzo alternativo", "text"],
+    ["rate", "Tariffa (\u20ac / ora)", "number"], ["fixed_price", "Prezzo fisso (\u20ac)", "number"],
+    ["repeat_count", "Numero di lezioni nella serie", "number"],
+    ["repeat_interval", "Intervallo in settimane", "number"], note,
+  ],
+  page: "agenda", menuOpen: false, selectedDay: localInput(new Date()).slice(0, 10), kind: "", records: { clients: [], lessons: [], payments: [] },
+  stats: {}, period: "month", start: "", end: "", busy: false, saving: false, error: "",
+  notice: "", formError: "", query: "", archived: false, draft: {}, allocations: {}, detail: null,
+  dark: localStorage.getItem("ripetizioni-theme") === "dark",
+  paymentMethods, activeLessonId: null, settling: false, settlementMethod: "cash",
+  lessonActionBusy: false, lessonActionError: "",
+  paymentLabels: { paid: "Pagata", partial: "Pagata in parte", unpaid: "Da pagare" },
+
+  async init() {
+    this.setTheme();
+    await this.refresh();
+  },
+  setTheme() {
+    document.documentElement.dataset.bsTheme = this.dark ? "dark" : "light";
+    localStorage.setItem("ripetizioni-theme", document.documentElement.dataset.bsTheme);
+  },
+  euro(value) { return value == null ? "\u2014" : currency.format(Number(value)); },
+  number(value) { return value == null ? "\u2014" : Number(value).toLocaleString("it-IT"); },
+  today() { return localInput(new Date()).slice(0, 10); },
+  dayLabel(day) {
+    const label = dayFormat.format(new Date(day + "T12:00:00Z"));
+    return label[0].toLocaleUpperCase("it") + label.slice(1);
+  },
+  timeLabel(value) { return localInput(value).slice(11); },
+  get activeLesson() {
+    return this.records.lessons.find(row => row.id === this.activeLessonId);
+  },
+  get lessonBalance() {
+    if (!this.activeLesson) return 0;
+    const cents = amount => Math.round(Number(amount) * 100);
+    return Math.max(0, cents(this.activeLesson.amount) - cents(this.activeLesson.paid)) / 100;
+  },
+  lessonStatusLabel(value) { return statuses.find(([status]) => status === value)?.[1] || ""; },
+  modeLabel(value) { return modes.find(([mode]) => mode === value)?.[1] || ""; },
+  shiftDay(offset) { this.selectedDay = this.offsetDay(this.selectedDay, offset); },
+  offsetDay(day, offset) {
+    const date = new Date(day + "T12:00:00Z");
+    date.setUTCDate(date.getUTCDate() + offset);
+    return date.toISOString().slice(0, 10);
+  },
+  get dayLessons() {
+    return this.records.lessons
+      .filter(row => localInput(row.start).slice(0, 10) === this.selectedDay)
+      .sort((left, right) => new Date(left.start) - new Date(right.start));
+  },
+  get hourSlots() {
+    const byHour = new Map();
+    for (const lesson of this.dayLessons) {
+      const hour = Number(this.timeLabel(lesson.start).slice(0, 2));
+      if (!byHour.has(hour)) byHour.set(hour, []);
+      byHour.get(hour).push(lesson);
+    }
+    const first = byHour.size ? Math.max(0, Math.min(...byHour.keys()) - 1) : 8;
+    const last = byHour.size ? Math.min(23, Math.max(first + 3, Math.max(...byHour.keys()) + 1)) : 20;
+    return Array.from({ length: last - first + 1 }, (_, index) => {
+      const hour = index + first;
+      return { hour, lessons: byHour.get(hour) || [] };
+    });
+  },
+  newLesson() {
+    this.edit("lessons", null, `${this.selectedDay}T15:00`, `${this.selectedDay}T16:00`);
+  },
+  dateTime(value) { return dateFormat.format(new Date(value)); },
+  dateOnly(value) { return value.split("-").reverse().join("/"); },
+  get visibleClients() {
+    const query = this.query.trim().toLocaleLowerCase("it");
+    return this.records.clients.filter(row => row.archived === this.archived &&
+      [row.first_name, row.last_name, row.subjects, row.email, row.phone].join(" ").toLocaleLowerCase("it").includes(query));
+  },
+  get upcoming() {
+    const today = localInput(new Date()).slice(0, 10);
+    return this.records.lessons.filter(row => row.status !== "cancelled" &&
+      (localInput(row.start).startsWith(today) || (row.status === "scheduled" && new Date(row.start) > new Date()))).slice(0, 10);
+  },
+  get clientOptions() {
+    return this.records.clients.filter(row => !row.archived || row.id === this.draft.client)
+      .map(row => [row.id, row.first_name + " " + row.last_name]);
+  },
+  get eligibleLessons() {
+    return this.records.lessons.filter(row => row.client === this.draft.client && row.status !== "cancelled");
+  },
+  get formTitle() {
+    const titles = { clients: "cliente", lessons: "lezione", payments: "pagamento" };
+    return (this.draft.id ? "Modifica " : "Crea ") + (titles[this.kind] || "");
+  },
+  async api(path, method = "GET", data) {
+    const headers = { Accept: "application/json" };
+    if (method !== "GET") headers["X-CSRFToken"] = document.querySelector("[name=csrfmiddlewaretoken]").value;
+    if (data) headers["Content-Type"] = "application/json";
+    const response = await fetch(path, { method, headers, body: data ? JSON.stringify(data) : undefined, cache: "no-store" });
+    if (response.status === 204) return null;
+    const result = await response.json();
+    if (!response.ok) throw new Error(explain(result) || "Operazione non riuscita.");
+    return result;
+  },
+  async refresh() {
+    this.busy = true;
+    try {
+      const entries = await Promise.all(Object.keys(this.records).map(async key => [key, await this.api("/api/" + key + "/")]));
+      this.records = Object.fromEntries(entries);
+      calendar?.refetchEvents();
+    } catch (error) {
+      this.error = error.message;
+    } finally { this.busy = false; }
+  },
+  statsUrl() { return "/api/statistics/?start=" + this.start + "&end=" + this.end; },
+  async setPeriod() {
+    if (this.period === "custom") return;
+    const today = localInput(new Date()).slice(0, 10);
+    const from = new Date(today + "T12:00:00Z");
+    const until = new Date(from);
+    if (this.period === "week") {
+      from.setUTCDate(from.getUTCDate() - ((from.getUTCDay() + 6) % 7));
+      until.setTime(from.getTime() + 6 * 86400000);
+    }
+    if (this.period === "month") {
+      from.setUTCDate(1);
+      until.setUTCMonth(until.getUTCMonth() + 1, 0);
+    }
+    if (this.period === "year") {
+      from.setUTCMonth(0, 1);
+      until.setUTCMonth(11, 31);
+    }
+    this.start = from.toISOString().slice(0, 10);
+    this.end = until.toISOString().slice(0, 10);
+    await this.refreshReport();
+  },
+  async refreshReport() {
+    try {
+      const url = this.statsUrl();
+      const stats = await this.api(url);
+      if (url !== this.statsUrl()) return;
+      this.stats = stats;
+      const entries = Object.entries(stats.receipts);
+      chart?.destroy();
+      chart = new Chart(this.$refs.chart, {
+        type: "bar",
+        data: { labels: entries.map(([day]) => this.dateOnly(day)), datasets: [{
+          label: "Incassi", data: entries.map(([, value]) => Number(value)), backgroundColor: "#6976ea", borderRadius: 4,
+        }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { callback: value => this.euro(value) } } } },
+      });
+    } catch (error) { this.error = error.message; }
+  },
+  navigate(page) {
+    this.menuOpen = false;
+    this.page = page;
+    if (page === "lessons") this.$nextTick(() => this.showCalendar());
+    if (page === "dashboard" || page === "analytics") {
+      this.$nextTick(() => this.start ? this.refreshReport() : this.setPeriod());
+    }
+  },
+  showCalendar() {
+    if (calendar) { calendar.updateSize(); return; }
+    calendar = new FullCalendar.Calendar(this.$refs.calendar, {
+      locale: "it", timeZone: "Europe/Rome", initialView: "listWeek", height: "auto",
+      headerToolbar: { left: "prev,next", center: "title", right: "today" },
+      footerToolbar: { center: "timeGridDay,timeGridWeek,dayGridMonth,listWeek" },
+      editable: true, selectable: true, nowIndicator: true,
+      events: (_info, success) => success(this.records.lessons.map(row => ({
+        id: row.id, title: row.subject + " \xb7 " + row.client_name,
+        start: localInput(row.start), end: localInput(row.end), editable: row.status !== "cancelled",
+        color: row.status === "cancelled" ? "#64748b" : row.status === "completed" ? "#087f67" : "#3948c9",
+      }))),
+      eventClick: ({ event }) => this.openLessonActions(this.records.lessons.find(row => row.id === event.id)),
+      select: ({ startStr, endStr, allDay }) => {
+        this.edit("lessons", null,
+          allDay ? startStr + "T15:00" : startStr.slice(0, 16),
+          allDay ? startStr + "T16:00" : endStr.slice(0, 16));
+        calendar.unselect();
+      },
+      eventDrop: info => this.move(info), eventResize: info => this.move(info),
+    });
+    calendar.render();
+  },
+  openLessonActions(row) {
+    if (!row) return;
+    this.activeLessonId = row.id;
+    this.settling = false;
+    this.settlementMethod = "cash";
+    this.lessonActionError = "";
+    this.$refs.lessonActions.showModal();
+  },
+  editActiveLesson() {
+    const row = this.activeLesson;
+    if (!row) return;
+    this.$refs.lessonActions.close();
+    this.edit("lessons", row);
+  },
+  async runLessonAction(path, method, data, message, close = false) {
+    if (this.lessonActionBusy) return;
+    this.lessonActionBusy = true;
+    this.lessonActionError = "";
+    try {
+      await this.api(path, method, data);
+      this.settling = false;
+      if (close) this.$refs.lessonActions.close();
+      this.notice = message;
+      await this.refresh();
+      if (this.start) await this.refreshReport();
+    } catch (error) {
+      this.lessonActionError = error.message;
+    } finally {
+      this.lessonActionBusy = false;
+    }
+  },
+  completeLesson() {
+    const row = this.activeLesson;
+    if (row?.status !== "scheduled") return;
+    return this.runLessonAction("/api/lessons/" + row.id + "/", "PATCH",
+      { status: "completed", version: row.version }, "Lezione completata.");
+  },
+  settleLesson() {
+    const row = this.activeLesson;
+    if (!row || row.status === "cancelled" || !this.lessonBalance) return;
+    return this.runLessonAction("/api/lessons/" + row.id + "/settle/", "POST",
+      { method: this.settlementMethod, amount: this.lessonBalance.toFixed(2) }, "Pagamento registrato.");
+  },
+  deleteLesson() {
+    const row = this.activeLesson;
+    if (!row || !confirm("Eliminare definitivamente questa lezione?")) return;
+    return this.runLessonAction(this.deleteUrl("lessons", row), "DELETE", null, "Lezione eliminata.", true);
+  },
+  deleteUrl(kind, row) {
+    return "/api/" + kind + "/" + row.id + "/?version=" + row.version;
+  },
+  async move(info) {
+    const row = this.records.lessons.find(item => item.id === info.event.id);
+    try {
+      await this.api("/api/lessons/" + row.id + "/", "PATCH", {
+        version: row.version, start: info.event.startStr.slice(0, 16), end: info.event.endStr.slice(0, 16),
+      });
+      await this.refresh();
+      await this.refreshReport();
+    } catch (error) { info.revert(); this.error = error.message; }
+  },
+  edit(kind, row = null, start = null, end = null) {
+    const now = new Date();
+    const defaults = {
+      clients: { default_minutes: 60, preferred_mode: "online" },
+      lessons: { mode: "online", status: "scheduled", start: localInput(now),
+        end: localInput(new Date(now.getTime() + 3600000)), repeat_count: 1, repeat_interval: 1 },
+      payments: { date: localInput(now).slice(0, 10), method: "cash" },
+    };
+    this.kind = kind;
+    this.draft = row ? { ...row } : defaults[kind];
+    this.allocations = Object.fromEntries((row?.allocations || []).map(item => [item.lesson, item.amount]));
+    if (kind === "lessons") {
+      const localStart = row ? localInput(row.start) : start || this.draft.start;
+      const localEnd = row ? localInput(row.end) : end || this.draft.end;
+      this.draft.lessonDay = localStart.slice(0, 10);
+      this.draft.lessonStart = localStart.slice(11);
+      this.draft.lessonEnd = localEnd.slice(11);
+      this.draft.endsNextDay = localEnd.slice(0, 10) !== this.draft.lessonDay;
+    }
+    this.formError = "";
+    this.$nextTick(() => {
+      const advanced = this.$refs.editor.querySelector("details");
+      if (advanced) advanced.open = false;
+      if (!this.$refs.editor.open) this.$refs.editor.showModal();
+    });
+  },
+  showClient(row) { this.detail = row; this.$refs.detail.showModal(); },
+  fieldChanged(key) {
+    if (key === "client" && this.kind === "payments") this.allocations = {};
+    if (this.kind === "lessons" && key === "lessonEnd") this.draft.endsNextDay = false;
+    if (this.kind === "lessons" && key === "lessonStart" && !this.draft.id) {
+      this.suggestEnd(this.records.clients.find(row => row.id === this.draft.client)?.default_minutes || 60);
+    }
+    if (this.kind !== "lessons" || this.draft.id || !["client", "mode"].includes(key)) return;
+    const client = this.records.clients.find(row => row.id === this.draft.client);
+    if (!client) return;
+    if (key === "client") {
+      this.draft.mode = client.preferred_mode;
+      if (!this.draft.subject) this.draft.subject = client.subjects.split(",")[0].trim();
+      this.suggestEnd(client.default_minutes);
+    }
+    this.draft.rate = this.draft.mode === "home" ? client.home_rate : client.online_rate;
+  },
+  suggestEnd(minutes) {
+    if (!this.draft.lessonDay || !this.draft.lessonStart) return;
+    const start = new Date(`${this.draft.lessonDay}T${this.draft.lessonStart}:00Z`);
+    const end = new Date(start.getTime() + minutes * 60000).toISOString();
+    this.draft.lessonEnd = end.slice(11, 16);
+    this.draft.endsNextDay = end.slice(0, 10) !== this.draft.lessonDay;
+  },
+  payload() {
+    const fields = this.kind === "lessons" ? [...this.fields.lessons, ...this.lessonExtras] : this.fields[this.kind];
+    const data = Object.fromEntries(fields
+      .filter(([key]) => this.draft[key] !== undefined && (!this.draft.id || !key.startsWith("repeat_")))
+      .map(([key]) => [key, this.draft[key]]));
+    for (const key of ["rate", "repeat_count", "repeat_interval"]) {
+      if (data[key] === "") delete data[key];
+    }
+    if (this.kind === "lessons") {
+      const { lessonDay, lessonStart, lessonEnd } = data;
+      if (!lessonDay || !lessonStart || !lessonEnd) throw new Error("Indica giorno, inizio e fine della lezione.");
+      const endDay = this.draft.endsNextDay ? this.offsetDay(lessonDay, 1) : lessonDay;
+      data.start = `${lessonDay}T${lessonStart}`;
+      data.end = `${endDay}T${lessonEnd}`;
+      if (data.end <= data.start) throw new Error("L’orario di fine deve seguire quello di inizio.");
+      delete data.lessonDay;
+      delete data.lessonStart;
+      delete data.lessonEnd;
+    }
+    if (data.fixed_price === "") data.fixed_price = null;
+    if (this.kind === "payments") data.allocations = Object.entries(this.allocations)
+      .filter(([, amount]) => Number(amount) > 0).map(([lesson, amount]) => ({ lesson, amount: String(amount) }));
+    if (this.draft.id) data.version = this.draft.version;
+    return data;
+  },
+  async save(data = null) {
+    if (this.saving) return;
+    this.saving = true;
+    this.formError = "";
+    try {
+      const base = "/api/" + this.kind + "/";
+      const saved = await this.api(this.draft.id ? base + this.draft.id + "/" : base,
+        this.draft.id ? "PATCH" : "POST", data ?? this.payload());
+      this.$refs.editor.close();
+      this.notice = "Modifica salvata.";
+      if (this.kind === "lessons" && this.page === "agenda") {
+        this.selectedDay = localInput(saved.start).slice(0, 10);
+      }
+      await this.refresh();
+      if (this.start) await this.refreshReport();
+    } catch (error) { this.formError = error.message; }
+    finally { this.saving = false; }
+  },
+  archive() {
+    if (this.draft.archived || confirm("Archiviare questo cliente?")) {
+      this.save({ archived: !this.draft.archived, version: this.draft.version });
+    }
+  },
+  complete() { this.save({ status: "completed", version: this.draft.version }); },
+  duplicate() {
+    const { id, version, ...copy } = this.draft;
+    this.draft = { ...copy, status: "scheduled", repeat_count: 1, repeat_interval: 1 };
+  },
+  async remove() {
+    if (!confirm("Eliminare definitivamente questo record?")) return;
+    try {
+      await this.api(this.deleteUrl(this.kind, this.draft), "DELETE");
+      this.$refs.editor.close();
+      this.notice = "Record eliminato.";
+      await this.refresh();
+      if (this.start) await this.refreshReport();
+    } catch (error) { this.formError = error.message; }
+  },
+})));

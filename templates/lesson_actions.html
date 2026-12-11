@@ -1,0 +1,36 @@
+<dialog x-ref="lessonActions" class="app-dialog shadow" aria-labelledby="lesson-actions-title">
+  <div class="p-3 p-sm-4">
+    <h2 id="lesson-actions-title" class="h5 fw-bold mb-1" x-text="activeLesson?.subject"></h2>
+    <p class="text-body-secondary mb-1" x-show="activeLesson"
+       x-text="activeLesson && activeLesson.client_name + ' · ' + dateTime(activeLesson.start)"></p>
+    <p class="small mb-3" x-show="activeLesson"
+       x-text="activeLesson && lessonStatusLabel(activeLesson.status) + ' · ' + paymentLabels[activeLesson.payment_status]"></p>
+    <p class="text-danger" role="alert" x-show="lessonActionError" x-text="lessonActionError"></p>
+    <div class="d-grid gap-2" x-show.important="!settling">
+      <button type="button" class="btn btn-outline-success tap-target" @click="completeLesson()"
+              :disabled="lessonActionBusy || activeLesson?.status !== 'scheduled'">Completata</button>
+      <button type="button" class="btn btn-outline-primary tap-target" @click="settling = true"
+              :disabled="lessonActionBusy || activeLesson?.status === 'cancelled' || !lessonBalance">Saldata</button>
+      <button type="button" class="btn btn-outline-danger tap-target" @click="deleteLesson()"
+              :disabled="lessonActionBusy">Elimina</button>
+      <button type="button" class="btn btn-outline-secondary tap-target" @click="editActiveLesson()"
+              :disabled="lessonActionBusy">Modifica</button>
+      <button type="button" class="btn btn-outline-secondary tap-target" @click="$refs.lessonActions.close()">Chiudi</button>
+    </div>
+    <form class="d-grid gap-3" x-show.important="settling" @submit.prevent="settleLesson()">
+      <p class="mb-0">Importo da registrare <strong x-text="euro(lessonBalance)"></strong></p>
+      <label>Metodo di pagamento
+        <select class="form-select mt-1" x-model="settlementMethod" required>
+          <template x-for="[value, text] in paymentMethods" :key="value">
+            <option :value="value" :selected="settlementMethod === value" x-text="text"></option>
+          </template>
+        </select>
+      </label>
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-primary tap-target" type="submit" :disabled="lessonActionBusy">Registra pagamento</button>
+        <button class="btn btn-outline-secondary tap-target" type="button" :disabled="lessonActionBusy"
+                @click="settling = false; lessonActionError = ''">Indietro</button>
+      </div>
+    </form>
+  </div>
+</dialog>

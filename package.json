@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@fullcalendar/core": "6.1.19",
+    "alpinejs": "3.14.9",
+    "bootstrap": "5.3.9",
+    "chart.js": "4.5.0",
+    "dexie": "4.2.0",
+    "fullcalendar": "6.1.19"
+  }
+}

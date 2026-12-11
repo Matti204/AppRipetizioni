@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Ripetizioni",
+  "short_name": "Ripetizioni",
+  "lang": "it",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f0f3fb",
+  "theme_color": "#3948c9",
+  "icons": [
+    {"src": "/static/icons/app-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/static/icons/app-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

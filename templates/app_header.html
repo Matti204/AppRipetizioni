@@ -1,0 +1,25 @@
+<header class="app-bar">
+  <div class="app-shell mx-auto d-flex align-items-center justify-content-between gap-3 px-3 pb-2">
+    <button class="btn btn-primary tap-target fs-4 lh-1" type="button" aria-label="Aggiungi lezione"
+            @click="menuOpen = false; newLesson()">+</button>
+    <h1 class="h5 mb-0 fw-bold text-center" x-text="tabs[page]"></h1>
+    <div class="dropdown position-relative" @click.outside="menuOpen = false"
+         @keydown.escape.stop="menuOpen = false; $refs.menuButton.focus()">
+      <button class="btn btn-outline-secondary tap-target" type="button" aria-label="Apri menu"
+              aria-controls="app-navigation" :aria-expanded="menuOpen" x-ref="menuButton"
+              @click="menuOpen = !menuOpen"><span aria-hidden="true">&#9776;</span></button>
+      <nav id="app-navigation" aria-label="Navigazione principale"
+           class="dropdown-menu dropdown-menu-end show position-absolute end-0 top-100 mt-2 app-menu shadow-sm"
+           x-show.important="menuOpen">
+        <template x-for="[key, label] in Object.entries(tabs)" :key="key">
+          <button type="button" class="dropdown-item" :class="{ 'active': page === key }"
+                  :aria-current="page === key ? 'page' : null" @click="navigate(key)" x-text="label"></button>
+        </template>
+        <hr class="dropdown-divider">
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+          <button class="dropdown-item" type="submit">Esci</button>
+        </form>
+      </nav>
+    </div>
+  </div>
+</header>

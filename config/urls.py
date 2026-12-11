@@ -1,0 +1,28 @@
+from django.contrib.auth.views import LoginView, LogoutView
+from django.urls import include, path
+from rest_framework.routers import SimpleRouter
+
+from apps.analytics.views import statistics
+from apps.accounts.views import health, offline, service_worker, workspace
+from apps.clients.views import ClientViewSet
+from apps.lessons.views import LessonViewSet
+from apps.payments.views import PaymentViewSet, settle
+
+router = SimpleRouter()
+router.register("clients", ClientViewSet)
+router.register("lessons", LessonViewSet)
+router.register("payments", PaymentViewSet)
+
+urlpatterns = [
+    path("", workspace, name="workspace"),
+    path("login/", LoginView.as_view(), name="login"),
+    path("logout/", LogoutView.as_view(), name="logout"),
+    path("health/", health),
+    path("sw.js", service_worker),
+    path("offline/", offline),
+    path("api/statistics/", statistics),
+    path("api/lessons/<uuid:lesson_id>/settle/", settle),
+    path("api/", include(router.urls)),
+]
+
+

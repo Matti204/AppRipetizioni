@@ -1,0 +1,40 @@
+services:
+  migrate:
+    build: .
+    env_file: .env
+    environment:
+      SQLITE_PATH: /data/db.sqlite3
+    volumes:
+      - sqlite:/data
+    command: python manage.py migrate --noinput
+  web:
+    build: .
+    env_file: .env
+    environment:
+      SQLITE_PATH: /data/db.sqlite3
+    volumes:
+      - sqlite:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import Request, urlopen; urlopen(Request('http://127.0.0.1:8000/health/', headers={'Host': 'localhost', 'X-Forwarded-Proto': 'https'}), timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  cloudflared:
+    image: cloudflare/cloudflared:2026.6.1
+    profiles: [tunnel]
+    env_file: .env
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARED_TOKEN:-}
+    command: tunnel --no-autoupdate run
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  sqlite:
