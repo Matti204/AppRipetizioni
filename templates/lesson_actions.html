@@ -13,7 +13,7 @@
               :disabled="lessonActionBusy || activeLesson?.status === 'cancelled' || !lessonBalance">Saldata</button>
       <button type="button" class="btn btn-outline-danger tap-target" @click="deleteLesson()"
               :disabled="lessonActionBusy">Elimina</button>
-      <button type="button" class="btn btn-outline-secondary tap-target" @click="editActiveLesson()"
+      <button type="button" class="btn btn-warning tap-target" @click="editActiveLesson()"
               :disabled="lessonActionBusy">Modifica</button>
       <button type="button" class="btn btn-outline-secondary tap-target" @click="$refs.lessonActions.close()">Chiudi</button>
     </div>

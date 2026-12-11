@@ -307,7 +307,7 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
     const row = this.activeLesson;
     if (!row || row.status === "cancelled" || !this.lessonBalance) return;
     return this.runLessonAction("/api/lessons/" + row.id + "/settle/", "POST",
-      { method: this.settlementMethod, amount: this.lessonBalance.toFixed(2) }, "Pagamento registrato.");
+      { method: this.settlementMethod, amount: this.lessonBalance.toFixed(2) }, "Pagamento registrato.", true);
   },
   deleteLesson() {
     const row = this.activeLesson;

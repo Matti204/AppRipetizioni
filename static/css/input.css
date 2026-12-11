@@ -1,5 +1,6 @@
 [x-cloak] { display: none !important; }
 body { background: var(--bs-tertiary-bg); }
+body, .app-dialog, .app-dialog button, .tap-target { touch-action: manipulation; }
 .app-shell { max-width: 62rem; }
 .app-bar {
   position: sticky;
