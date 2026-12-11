@@ -10,7 +10,7 @@ class ClientViewSet(OwnedViewSet):
     queryset = Client.objects.all()
     serializer_class = ClientSerializer
     filter_backends = [SearchFilter, OrderingFilter]
-    search_fields = ["first_name", "last_name", "phone", "email", "subjects"]
+    search_fields = ["first_name", "last_name", "phone"]
     ordering_fields = ["first_name", "last_name", "created_at"]
 
     def get_queryset(self):
