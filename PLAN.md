@@ -23,6 +23,8 @@ Entità previste: Client (UUID, owner, contatti, tariffe e archiviazione); Lesso
 
 ## Avanzamento verificato
 
+- Gestione account nelle impostazioni riservata allo staff: elenco, creazione di utenti ordinari, attivazione, disattivazione e cambio password. Gli account staff e superuser sono protetti dalle modifiche tramite questa interfaccia. Verificati autorizzazioni, CSRF, password e accesso dopo la disattivazione con test Django; resa su dispositivo mobile fisico non verificata.
+
 - Configurazione Django 5.2, DRF e SQLite WAL, login/logout, CSRF, isolamento tra utenti e migrazioni locali verificati. La verifica di produzione via HTTPS resta aperta.
 - Clienti con ricerca, filtro, archiviazione e dettaglio con storico. Lezioni con calendario, CRUD, ricorrenze settimanali finite, eccezioni sulle singole occorrenze, sovrapposizioni e tariffa storica. I test API coprono le regole di dominio; il test browser copre creazione cliente e apertura calendario.
 - Pagamenti con allocazioni, parziali, anticipi e credito residuo. Verificata la distinzione tra incassi e ricavi e il rifiuto delle allocazioni eccedenti.

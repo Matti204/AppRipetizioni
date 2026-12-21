@@ -93,6 +93,7 @@
         <input type="checkbox" class="form-check-input" x-model="dark" @change="$nextTick(() => setTheme())">
         <span class="form-check-label">Tema scuro</span>
       </label>
+      {% if user.is_staff %}<div class="border-top mt-3 pt-3"><h2 class="h6">Account</h2><p class="text-body-secondary">Gestisci gli utenti e l'accesso all'app.</p><a class="btn btn-outline-primary tap-target" href="{% url 'account_list' %}">Gestisci account</a></div>{% endif %}
     </section>
   </main>
 

@@ -22,6 +22,8 @@ Esegui i comandi Python e pip nell'ambiente virtuale appena creato. Per mantener
 
 Copia `.env.example` in `.env` e avvia con `docker compose up --build -d`. Crea l'account con `docker compose exec web python manage.py createsuperuser`. Per produzione, usa `DJANGO_DEBUG=0`, imposta una chiave segreta casuale e configura gli host, le origini CSRF HTTPS e il proxy. Includi `localhost` negli host per il controllo interno di salute. Con Cloudflare Tunnel, indirizza il tunnel a `http://web:8000`, imposta `DJANGO_TRUST_PROXY=1` e avvia con `docker compose --profile tunnel up -d`. Usa il profilo tunnel soltanto dopo aver configurato HTTPS e le variabili del proxy.
 
+Gli utenti staff trovano in Impostazioni la gestione degli account: possono creare utenti ordinari, disattivarli, riattivarli e cambiarne la password. Gli account staff e superuser non sono modificabili da questa pagina. I dati dei singoli utenti restano separati.
+
 Crea una copia SQLite locale con `python manage.py backup_db percorso/backup.sqlite3`. In Compose puoi usare `docker compose exec web python manage.py backup_db /data/backup.sqlite3` e poi `docker compose cp web:/data/backup.sqlite3 ./backup.sqlite3`. Conserva il backup fuori dal volume. Per il ripristino, ferma tutti i processi che usano il database, conserva una copia dei file correnti e sostituisci il database con il backup in una directory priva dei vecchi sidecar WAL/SHM. Riavvia e controlla accesso e dati.
 
 ## PWA e test

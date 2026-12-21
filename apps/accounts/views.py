@@ -2,14 +2,18 @@ from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, UserCreationForm, SetPasswordForm
+from django.contrib.auth import get_user_model
 from django.contrib.auth.views import LoginView
 from django import forms
 from django.contrib.auth.decorators import login_required
 from django.contrib.staticfiles.finders import find
 from django.db import connection
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import render
+from django.shortcuts import render, redirect, get_object_or_404
+from django.core.exceptions import PermissionDenied
+from django.contrib import messages
+from django.views.decorators.http import require_POST
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 
@@ -43,6 +47,54 @@ def workspace_script_version() -> str:
 @ensure_csrf_cookie
 def workspace(request: HttpRequest) -> HttpResponse:
     return render(request, "workspace.html", {"workspace_script_version": workspace_script_version()})
+
+
+def require_staff(request: HttpRequest) -> None:
+    if not request.user.is_authenticated or not request.user.is_active or not request.user.is_staff:
+        raise PermissionDenied
+
+
+@never_cache
+def account_list(request: HttpRequest) -> HttpResponse:
+    require_staff(request)
+    form = UserCreationForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Account creato.")
+        return redirect("account_list")
+    return render(request, "accounts/list.html", {
+        "form": form, "accounts": get_user_model().objects.order_by("username"),
+    })
+
+
+def ordinary_account(pk: int):
+    return get_object_or_404(get_user_model(), pk=pk, is_staff=False, is_superuser=False)
+
+
+@require_POST
+@never_cache
+def account_status(request: HttpRequest, pk: int) -> HttpResponse:
+    require_staff(request)
+    account = ordinary_account(pk)
+    status = request.POST.get("status")
+    if status not in ("active", "inactive"):
+        raise PermissionDenied
+    account.is_active = status == "active"
+    account.save(update_fields=["is_active"])
+    messages.success(request, "Stato dell'account aggiornato.")
+    return redirect("account_list")
+
+
+@never_cache
+def account_password(request: HttpRequest, pk: int) -> HttpResponse:
+    require_staff(request)
+    account = ordinary_account(pk)
+    form = SetPasswordForm(account, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Password aggiornata.")
+        return redirect("account_list")
+    return render(request, "accounts/password.html", {"form": form, "account": account})
 
 
 def health(request: HttpRequest) -> JsonResponse:
