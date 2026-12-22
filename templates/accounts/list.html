@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block body %}
+<main class="container py-4" style="max-width: 720px">
+  <a href="/" class="btn btn-outline-secondary mb-3">← Torna all'app</a>
+  <h1 class="h3">Gestione account</h1>
+  <p class="text-body-secondary">Crea e gestisci gli account ordinari. Gli account staff sono protetti.</p>
+  {% for message in messages %}<p class="alert alert-success" role="status">{{ message }}</p>{% endfor %}
+  <section class="card p-3 mb-4">
+    <h2 class="h5">Nuovo account</h2>
+    <form method="post" class="account-form d-grid gap-3">{% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for field in form %}<div><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}<div class="text-danger">{{ field.errors }}</div></div>{% endfor %}
+      <button class="btn btn-primary" type="submit">Crea account</button>
+    </form>
+  </section>
+  <section class="d-grid gap-3"><h2 class="h5 mb-0">Utenti registrati</h2>
+    {% for account in accounts %}<article class="card p-3">
+      <div class="d-flex flex-wrap justify-content-between gap-2"><strong class="text-break">{{ account.username }}</strong><span>{% if account.is_active %}Attivo{% else %}Disattivato{% endif %}{% if account.is_staff or account.is_superuser %} · Staff{% endif %}</span></div>
+      {% if not account.is_staff and not account.is_superuser %}
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <a class="btn btn-outline-secondary" href="{% url 'account_password' account.pk %}">Cambia password</a>
+        <form method="post" action="{% url 'account_status' account.pk %}">{% csrf_token %}
+          {% if account.is_active %}<input type="hidden" name="status" value="inactive"><button class="btn btn-outline-danger" type="submit" onclick="return confirm('Disattivare questo account?')">Disattiva</button>{% else %}<input type="hidden" name="status" value="active"><button class="btn btn-outline-primary" type="submit">Riattiva</button>{% endif %}
+        </form>
+      </div>{% endif %}
+    </article>{% endfor %}
+  </section>
+</main>
+<style>.account-form input { display:block; width:100%; padding:.5rem .75rem; border:1px solid #adb5bd; border-radius:.375rem; } .account-form ul { padding-left:1.25rem; }</style>
+{% endblock %}
