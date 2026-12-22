@@ -2,8 +2,8 @@ from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm, SetPasswordForm
-from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, UserCreationForm, SetPasswordForm
+from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth.views import LoginView
 from django import forms
 from django.contrib.auth.decorators import login_required
@@ -95,6 +95,18 @@ def account_password(request: HttpRequest, pk: int) -> HttpResponse:
         messages.success(request, "Password aggiornata.")
         return redirect("account_list")
     return render(request, "accounts/password.html", {"form": form, "account": account})
+
+
+@login_required
+@never_cache
+def change_own_password(request: HttpRequest) -> HttpResponse:
+    form = PasswordChangeForm(request.user, request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        update_session_auth_hash(request, user)
+        messages.success(request, "Password aggiornata correttamente.")
+        return redirect("change_own_password")
+    return render(request, "accounts/password.html", {"form": form, "own_password": True})
 
 
 def health(request: HttpRequest) -> JsonResponse:

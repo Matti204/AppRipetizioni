@@ -47,3 +47,35 @@ def test_account_management_requires_staff_and_csrf(client, django_user_model):
     csrf_client = Client(enforce_csrf_checks=True)
     csrf_client.force_login(staff)
     assert csrf_client.post(reverse("account_status", args=[user.pk]), {"status": "inactive"}).status_code == 403
+
+
+def test_user_changes_own_password(client, django_user_model):
+    url = reverse("change_own_password")
+    assert client.get(url).status_code == 302
+    user = django_user_model.objects.create_user(username="tutor", password="Old-password-123!")
+    other = django_user_model.objects.create_user(username="other", password="Other-password-123!")
+    client.force_login(user)
+    assert b"Cambia password" in client.get("/").content
+    assert client.get(url).status_code == 200
+    payload = {"old_password": "wrong", "new_password1": "New-password-456!", "new_password2": "New-password-456!"}
+    assert client.post(url, payload).status_code == 200
+    user.refresh_from_db()
+    assert user.check_password("Old-password-123!")
+    payload["old_password"] = "Old-password-123!"
+    payload["new_password2"] = "different"
+    assert client.post(url, payload).status_code == 200
+    payload["new_password1"] = payload["new_password2"] = "123"
+    assert client.post(url, payload).status_code == 200
+    payload["new_password1"] = payload["new_password2"] = "New-password-456!"
+    assert client.post(url, payload).status_code == 302
+    user.refresh_from_db()
+    other.refresh_from_db()
+    assert user.check_password("New-password-456!")
+    assert other.check_password("Other-password-123!")
+    assert "Password aggiornata correttamente" in client.get(url).content.decode()
+    assert client.get("/").status_code == 200
+    assert not Client().login(username="tutor", password="Old-password-123!")
+    assert Client().login(username="tutor", password="New-password-456!")
+    csrf_client = Client(enforce_csrf_checks=True)
+    csrf_client.force_login(user)
+    assert csrf_client.post(url, payload).status_code == 403

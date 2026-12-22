@@ -23,6 +23,8 @@ Entità previste: Client (UUID, owner, contatti, tariffe e archiviazione); Lesso
 
 ## Avanzamento verificato
 
+- Cambio della propria password nelle impostazioni per tutti gli utenti autenticati, con verifica della password precedente e conservazione della sessione corrente. Test Django verificano validazione, CSRF e accesso con la nuova password.
+
 - Gestione account nelle impostazioni riservata allo staff: elenco, creazione di utenti ordinari, attivazione, disattivazione e cambio password. Gli account staff e superuser sono protetti dalle modifiche tramite questa interfaccia. Verificati autorizzazioni, CSRF, password e accesso dopo la disattivazione con test Django; resa su dispositivo mobile fisico non verificata.
 
 - Configurazione Django 5.2, DRF e SQLite WAL, login/logout, CSRF, isolamento tra utenti e migrazioni locali verificati. La verifica di produzione via HTTPS resta aperta.
