@@ -8,6 +8,7 @@ from apps.accounts.views import account_list, account_status, account_password, 
 from apps.clients.views import ClientViewSet
 from apps.lessons.views import LessonViewSet
 from apps.payments.views import PaymentViewSet, settle
+from apps.notifications.views import preferences, subscription
 
 router = SimpleRouter()
 router.register("clients", ClientViewSet)
@@ -26,6 +27,8 @@ urlpatterns = [
     path("sw.js", service_worker),
     path("offline/", offline),
     path("api/statistics/", statistics),
+    path("api/notification-preferences/", preferences),
+    path("api/push-subscription/", subscription),
     path("api/lessons/<uuid:lesson_id>/settle/", settle),
     path("api/", include(router.urls)),
 ]

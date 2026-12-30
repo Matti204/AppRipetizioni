@@ -23,6 +23,8 @@ Entità previste: Client (UUID, owner, contatti, tariffe e archiviazione); Lesso
 
 ## Avanzamento verificato
 
+- Promemoria Web Push configurabili per utente, sottoscrizioni per dispositivo e processo separato per l'invio. Verificati con invio simulato isolamento, anticipo, deduplicazione, modifica e annullamento della lezione. La ricezione effettiva su iPhone e l'avvio del servizio in Docker restano da verificare.
+
 - Cambio della propria password nelle impostazioni per tutti gli utenti autenticati, con verifica della password precedente e conservazione della sessione corrente. Test Django verificano validazione, CSRF e accesso con la nuova password.
 
 - Gestione account nelle impostazioni riservata allo staff: elenco, creazione di utenti ordinari, attivazione, disattivazione e cambio password. Gli account staff e superuser sono protetti dalle modifiche tramite questa interfaccia. Verificati autorizzazioni, CSRF, password e accesso dopo la disattivazione con test Django; resa su dispositivo mobile fisico non verificata.

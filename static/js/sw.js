@@ -26,3 +26,17 @@ self.addEventListener("fetch", event => {
     event.respondWith(fetch(request).catch(() => caches.match(request)));
   }
 });
+
+self.addEventListener("push", event => {
+  const data = event.data ? event.data.json() : {};
+  event.waitUntil(self.registration.showNotification(data.title || "Promemoria lezione", {
+    body: data.body || "Hai una lezione in programma.",
+    icon: "/static/icons/app-192.png",
+    data: { url: "/" },
+  }));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil(clients.openWindow("/"));
+});

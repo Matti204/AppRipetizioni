@@ -121,6 +121,12 @@ def exercise_client_flow(page: Page, url: str, today: str, tomorrow: str) -> Non
 
     page.get_by_role("button", name="Apri menu").click()
     page.get_by_role("button", name="Impostazioni", exact=True).click()
+    page.get_by_label("Avvisami prima della lezione").select_option("60")
+    expect(page.get_by_role("status").filter(has_text="Anticipo salvato")).to_be_visible()
+    page.reload()
+    page.get_by_role("button", name="Apri menu").click()
+    page.get_by_role("button", name="Impostazioni", exact=True).click()
+    expect(page.get_by_label("Avvisami prima della lezione")).to_have_value("60")
     page.get_by_role("checkbox", name="Tema scuro").check()
     expect(page.locator("html")).to_have_attribute("data-bs-theme", "dark")
     page.get_by_role("button", name="Apri menu").click()

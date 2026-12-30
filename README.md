@@ -28,6 +28,14 @@ Crea una copia SQLite locale con `python manage.py backup_db percorso/backup.sql
 
 ## PWA e test
 
+### Promemoria delle lezioni
+
+Le notifiche Web Push richiedono un sito HTTPS e un processo server sempre attivo. Su iPhone occorre iOS 16.4 o successivo, aggiungere l'app alla schermata Home, aprirla dall'icona e premere **Attiva su questo dispositivo** nelle impostazioni. Nella stessa schermata si sceglie quanto tempo prima ricevere il promemoria. Ogni dispositivo deve essere attivato separatamente.
+
+Genera una sola coppia di chiavi con `python manage.py generate_push_keys` in un ambiente privato. Inserisci i valori prodotti in `.env` come `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`, insieme a `VAPID_SUBJECT=mailto:indirizzo@example.com` con un indirizzo di contatto reale. Conserva la chiave privata e non pubblicarla. Mantieni le stesse chiavi ai riavvii, poiché cambiarle richiede la nuova registrazione dei dispositivi.
+
+Esegui le migrazioni e avvia una sola istanza di `python manage.py run_reminders` come processo separato sempre attivo. In Docker Compose il servizio `reminders` lo avvia automaticamente dopo le migrazioni. Il processo controlla le lezioni ogni 30 secondi e ritenta gli errori temporanei fino all'inizio della lezione. Le modifiche agli orari e alle preferenze vengono considerate al controllo successivo. Un'eventuale interruzione tra l'invio e la registrazione nel database può causare un duplicato. Il servizio non recupera promemoria di lezioni già iniziate.
+
 Su iPhone, apri il sito HTTPS in Safari e seleziona **Condividi → Aggiungi alla schermata Home**. Apri l'app dall'icona e accedi una prima volta. Su un dispositivo personale, seleziona **Resta connesso su questo dispositivo** per mantenere la sessione per 30 giorni. L'uscita dall'app tramite **Esci** revoca la sessione. La versione attuale mostra una pagina di recupero se manca la rete. Le operazioni offline e la sincronizzazione dei dati sono ancora da implementare.
 
 ```sh

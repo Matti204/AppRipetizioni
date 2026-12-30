@@ -91,10 +91,50 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
   paymentMethods, activeLessonId: null, settling: false, settlementMethod: "cash",
   lessonActionBusy: false, lessonActionError: "",
   paymentLabels: { paid: "Pagata", partial: "Pagata in parte", unpaid: "Da pagare" },
+  reminderMinutes: 30, pushMessage: "", pushSettings: null,
 
   async init() {
     this.setTheme();
+    try { await this.loadPushSettings(); } catch { /* Settings can be retried on opening. */ }
     await this.refresh();
+  },
+  async loadPushSettings() {
+    this.pushSettings = await this.api("/api/notification-preferences/");
+    this.reminderMinutes = this.pushSettings.minutes_before;
+  },
+  async saveReminder() {
+    try {
+      this.pushSettings = await this.api("/api/notification-preferences/", "PUT", { minutes_before: this.reminderMinutes });
+      this.pushMessage = "Anticipo salvato.";
+    } catch (error) { this.pushMessage = error.message; }
+  },
+  async enablePush() {
+    try {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !window.isSecureContext)
+        throw new Error("Notifiche non disponibili. Usa HTTPS e, su iPhone, apri l'app dalla schermata Home.");
+      if (!this.pushSettings?.configured) throw new Error("Le notifiche devono essere configurate sul server.");
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") throw new Error("Permesso notifiche non concesso.");
+      const registration = await navigator.serviceWorker.ready;
+      const key = this.pushSettings.public_key.replace(/-/g, "+").replace(/_/g, "/");
+      const bytes = Uint8Array.from(atob(key + "=".repeat((4 - key.length % 4) % 4)), char => char.charCodeAt(0));
+      const existing = await registration.pushManager.getSubscription();
+      const subscription = existing || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+      await this.api("/api/push-subscription/", "POST", subscription.toJSON());
+      this.pushMessage = "Notifiche attivate su questo dispositivo.";
+    } catch (error) { this.pushMessage = error.message; }
+  },
+  async disablePush() {
+    try {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("Notifiche non disponibili su questo dispositivo.");
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        await this.api("/api/push-subscription/", "DELETE", { endpoint: subscription.endpoint });
+        await subscription.unsubscribe();
+      }
+      this.pushMessage = "Notifiche disattivate su questo dispositivo.";
+    } catch (error) { this.pushMessage = error.message; }
   },
   setTheme() {
     document.documentElement.dataset.bsTheme = this.dark ? "dark" : "light";
@@ -349,6 +389,7 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
   navigate(page) {
     this.menuOpen = false;
     this.page = page;
+    if (page === "settings") this.loadPushSettings().catch(error => { this.pushMessage = error.message; });
     if (page === "lessons") this.$nextTick(() => this.showCalendar());
     if (page === "dashboard" || page === "analytics") {
       this.$nextTick(() => this.start ? this.refreshReport() : this.setPeriod());

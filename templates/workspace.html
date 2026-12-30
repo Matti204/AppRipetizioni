@@ -93,6 +93,21 @@
         <input type="checkbox" class="form-check-input" x-model="dark" @change="$nextTick(() => setTheme())">
         <span class="form-check-label">Tema scuro</span>
       </label>
+      <div class="border-top mt-3 pt-3">
+        <h2 class="h6">Notifiche delle lezioni</h2>
+        <p class="small text-body-secondary">Su iPhone aggiungi l'app alla schermata Home, aprila dall'icona e attiva le notifiche qui.</p>
+        <label for="reminder-minutes" class="form-label">Avvisami prima della lezione</label>
+        <select id="reminder-minutes" class="form-select mb-2" x-model.number="reminderMinutes" @change="saveReminder()">
+          <option value="5">5 minuti</option><option value="10">10 minuti</option>
+          <option value="15">15 minuti</option><option value="30">30 minuti</option>
+          <option value="60">1 ora</option><option value="120">2 ore</option><option value="1440">1 giorno</option>
+        </select>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-primary tap-target" @click="enablePush()">Attiva su questo dispositivo</button>
+          <button type="button" class="btn btn-outline-secondary tap-target" @click="disablePush()">Disattiva su questo dispositivo</button>
+        </div>
+        <p class="small mt-2 mb-0" role="status" x-text="pushMessage"></p>
+      </div>
       <div class="border-top mt-3 pt-3"><h2 class="h6">Account</h2><div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary tap-target" href="{% url 'change_own_password' %}">Cambia password</a>{% if user.is_staff %}<a class="btn btn-outline-primary tap-target" href="{% url 'account_list' %}">Gestisci account</a>{% endif %}</div></div>
     </section>
   </main>
