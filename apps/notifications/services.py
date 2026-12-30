@@ -18,7 +18,7 @@ def send_due_reminders() -> None:
     for preference in NotificationPreference.objects.select_related("owner").filter(owner__is_active=True):
         due = now + timedelta(minutes=preference.minutes_before)
         lessons = Lesson.objects.filter(owner=preference.owner, status=Lesson.Status.SCHEDULED,
-                                        start__gt=now, start__lte=due)
+                                        start__gt=now, start__lte=due).select_related("client")
         for lesson in lessons:
             for subscription in PushSubscription.objects.filter(owner=preference.owner):
                 if SentReminder.objects.filter(subscription=subscription, lesson=lesson, start=lesson.start).exists():
@@ -28,7 +28,7 @@ def send_due_reminders() -> None:
                         subscription_info={"endpoint": subscription.endpoint,
                                            "keys": {"p256dh": subscription.p256dh, "auth": subscription.auth}},
                         data=json.dumps({"title": "Promemoria lezione",
-                                         "body": "Hai una lezione alle " + timezone.localtime(lesson.start).strftime("%H:%M"),
+                                         "body": f"Ripetizioni {lesson.client.first_name} alle {timezone.localtime(lesson.start):%H:%M}",
                                          "url": "/"}),
                         vapid_private_key=settings.VAPID_PRIVATE_KEY,
                         vapid_claims={"sub": settings.VAPID_SUBJECT},

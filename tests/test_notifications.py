@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -50,6 +51,9 @@ def test_reminders_are_deduplicated_and_follow_lesson_changes(django_user_model,
         send_due_reminders()
         send_due_reminders()
         assert send.call_count == 1
+        message = json.loads(send.call_args.kwargs["data"])
+        assert message["body"] == f"Ripetizioni Ada alle {timezone.localtime(start):%H:%M}"
+        assert "Rossi" not in json.dumps(message)
         lesson.start += timedelta(minutes=5)
         lesson.save()
         send_due_reminders()
