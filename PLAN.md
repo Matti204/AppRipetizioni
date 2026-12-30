@@ -42,3 +42,5 @@ Entità previste: Client (UUID, owner, contatti, tariffe e archiviazione); Lesso
 - Moduli semplificati e modali centrati su telefono. Tariffa unica, prezzo per 90 minuti e creazione lezioni senza materia verificati con migrazioni locali e test API e Chromium.
 
 - Agenda con viste Giorno, Settimana e Mese, indicatori delle lezioni e selezione delle date. Verificate navigazione e resa a 360 px in Chromium; 9 test superati.
+
+- Agenda giornaliera con righe orarie uniformi e lezioni posizionate in base ai minuti di inizio e fine. Verificato in Chromium a 360 e 1280 px l’allineamento delle etichette e delle lezioni consecutive 09:30–11:00 e 11:00–11:45. Controlli Django senza errori e 12 test superati.

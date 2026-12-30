@@ -55,25 +55,28 @@
       <tbody>
         <template x-for="slot in hourSlots" :key="slot.hour">
           <tr>
-            <th scope="row" class="ps-3 align-top pt-3 small fw-normal text-body-secondary"
-                x-text="String(slot.hour).padStart(2, '0') + ':00'"></th>
-            <td class="agenda-empty-hour pe-3">
-              <div class="d-grid gap-2">
-                <template x-for="lesson in slot.lessons" :key="lesson.id">
-                  <button type="button" class="btn lesson-entry text-start tap-target rounded-3 w-100"
+            <th scope="row" class="ps-3 align-top small fw-normal text-body-secondary">
+              <span x-text="String(slot.hour).padStart(2, '0') + ':00'"></span>
+            </th>
+            <td class="pe-3">
+              <div class="agenda-hour">
+                <template x-for="{ lesson, layout } in slot.lessons" :key="lesson.id">
+                  <button type="button" class="btn lesson-entry text-start tap-target rounded-3"
+                          :style="lessonStyle(layout)"
                           :data-status="lesson.status" @click="openLessonActions(lesson)">
-                    <span class="d-block small fw-semibold">
-                      <time :datetime="lesson.start" x-text="timeLabel(lesson.start)"></time>
-                      <span aria-hidden="true">&ndash;</span>
-                      <time :datetime="lesson.end" x-text="timeLabel(lesson.end)"></time>
+                    <span class="lesson-content">
+                      <span class="small fw-semibold">
+                        <time :datetime="lesson.start" x-text="timeLabel(lesson.start)"></time>
+                        <span aria-hidden="true">&ndash;</span>
+                        <time :datetime="lesson.end" x-text="timeLabel(lesson.end)"></time>
+                      </span>
+                      <strong x-text="lessonTitle(lesson)"></strong>
+                      <span class="small fw-semibold">
+                        <span x-show.important="lesson.payment_status === 'paid' && Number(lesson.paid) > 0">Saldata</span>
+                        <span x-show.important="lesson.status !== 'scheduled'" x-text="lessonStatusLabel(lesson.status)"></span>
+                      </span>
+                      <span class="small" x-text="(lesson.subject ? lesson.client_name + ' · ' : '') + modeLabel(lesson.mode)"></span>
                     </span>
-                    <strong class="d-block" x-text="lessonTitle(lesson)"></strong>
-                    <span class="d-block small" x-show.important="lesson.subject" x-text="lesson.client_name + ' · ' + modeLabel(lesson.mode)"></span>
-                    <span class="d-block small" x-show.important="!lesson.subject" x-text="modeLabel(lesson.mode)"></span>
-                    <span class="d-block small fw-semibold"
-                          x-show.important="lesson.payment_status === 'paid' && Number(lesson.paid) > 0">Saldata</span>
-                    <span class="d-block small fw-semibold" x-show.important="lesson.status !== 'scheduled'"
-                          x-text="lesson.status === 'cancelled' ? 'Annullata' : 'Completata'"></span>
                   </button>
                 </template>
               </div>

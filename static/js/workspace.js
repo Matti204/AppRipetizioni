@@ -22,6 +22,10 @@ function isoDay(date) {
   return date.toISOString().slice(0, 10);
 }
 
+function minutesOfDay(local) {
+  return Number(local.slice(11, 13)) * 60 + Number(local.slice(14, 16));
+}
+
 const currency = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 const modes = [["online", "Online"], ["home", "A domicilio"]];
 const statuses = [["scheduled", "Programmata"], ["completed", "Completata"], ["cancelled", "Annullata"]];
@@ -198,17 +202,35 @@ document.addEventListener("alpine:init", () => Alpine.data("workspace", () => ({
   },
   get hourSlots() {
     const byHour = new Map();
+    let columns = [];
+    let lastEnd = 0;
     for (const lesson of this.dayLessons) {
-      const hour = Number(this.timeLabel(lesson.start).slice(0, 2));
+      const start = minutesOfDay(localInput(lesson.start));
+      const finish = localInput(lesson.end);
+      const end = finish.startsWith(this.selectedDay) ? minutesOfDay(finish) : 24 * 60;
+      const hour = Math.floor(start / 60);
+      // Keep short buttons tappable and place overlapping cards (including cancellations) side by side.
+      const duration = Math.max(1, end - start);
+      if (start >= lastEnd) columns = [];
+      let column = columns.findIndex(until => until <= start);
+      if (column === -1) column = columns.length;
+      columns[column] = start + Math.max(30, duration);
+      lastEnd = Math.max(lastEnd, columns[column]);
       if (!byHour.has(hour)) byHour.set(hour, []);
-      byHour.get(hour).push(lesson);
+      byHour.get(hour).push({ lesson, layout: { offset: start % 60, duration, column, columns } });
     }
     const first = byHour.size ? Math.max(0, Math.min(...byHour.keys()) - 1) : 8;
-    const last = byHour.size ? Math.min(23, Math.max(first + 3, Math.max(...byHour.keys()) + 1)) : 20;
+    const last = byHour.size ? Math.min(23, Math.max(first + 3, Math.ceil(lastEnd / 60))) : 20;
     return Array.from({ length: last - first + 1 }, (_, index) => {
       const hour = index + first;
       return { hour, lessons: byHour.get(hour) || [] };
     });
+  },
+  lessonStyle({ offset, duration, column, columns }) {
+    return {
+      top: `${offset / 60 * 100}%`, height: `${duration / 60 * 100}%`,
+      left: `${column / columns.length * 100}%`, width: `${100 / columns.length}%`,
+    };
   },
   newLesson() {
     this.edit("lessons", null, `${this.selectedDay}T15:00`, `${this.selectedDay}T16:00`);

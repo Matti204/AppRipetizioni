@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from django.utils import timezone
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Locator, Page, expect, sync_playwright
 
 from apps.clients.models import Client
 from apps.lessons.models import Lesson
@@ -19,10 +19,12 @@ def test_mobile_client_flow(live_server, django_user_model):
                                    hourly_rate=25, rate_90=32, default_minutes=45)
     today = timezone.localdate()
     tomorrow = today + timedelta(days=1)
-    for day, hour, subject in ((today, 17, "Fisica"), (today, 10, "Matematica"), (tomorrow, 11, "Inglese")):
+    for day, hour, minutes, subject in (
+        (today, 17, 60, "Fisica"), (today, 10, 60, "Matematica"), (tomorrow, 11, 45, "Inglese"),
+    ):
         start = timezone.make_aware(datetime.combine(day, time(hour)))
         Lesson.objects.create(owner=tutor, client=client, subject=subject, start=start,
-                              end=start + timedelta(hours=1), rate=25, amount=25)
+                              end=start + timedelta(minutes=minutes), rate=25, amount=25)
     with sync_playwright() as playwright:
         with playwright.chromium.launch() as browser:
             exercise_client_flow(browser.new_page(), live_server.url, today.isoformat(), tomorrow.isoformat())
@@ -87,6 +89,10 @@ def exercise_client_flow(page: Page, url: str, today: str, tomorrow: str) -> Non
     expect(editor.get_by_label("Fine")).to_have_value("11:00")
     editor.get_by_role("button", name="Salva").click()
     expect(agenda.locator(".lesson-entry strong")).to_have_text(["Lia Verdi", "Inglese"])
+    assert_agenda_alignment(agenda)
+    page.set_viewport_size({"width": 1280, "height": 900})
+    assert_agenda_alignment(agenda)
+    page.set_viewport_size({"width": 360, "height": 780})
     page.get_by_role("button", name="Oggi", exact=True).click()
     expect(agenda.locator(".day-title time")).to_have_attribute("datetime", today)
 
@@ -170,6 +176,30 @@ def exercise_client_flow(page: Page, url: str, today: str, tomorrow: str) -> Non
     page.context.set_offline(True)
     page.reload()
     expect(page.get_by_role("heading", name="Connessione assente")).to_be_visible()
+
+def assert_agenda_alignment(agenda: Locator) -> None:
+    def bounds(locator: Locator) -> tuple[float, float]:
+        box = locator.bounding_box()
+        assert box is not None
+        return box["y"], box["y"] + box["height"]
+
+    def hour_line(hour: int) -> float:
+        header = agenda.get_by_role("rowheader", name=f"{hour:02}:00")
+        top, bottom = bounds(header.locator("span"))
+        line = bounds(header.locator("..").locator(".agenda-hour"))[0]
+        assert (top + bottom) / 2 == pytest.approx(line, abs=1)
+        return line
+
+    nine, ten, eleven, noon = map(hour_line, range(9, 13))
+    assert eleven - ten == pytest.approx(ten - nine, abs=1)
+    assert noon - eleven == pytest.approx(ten - nine, abs=1)
+    start, end = bounds(agenda.get_by_role("button", name="09:30"))
+    assert start == pytest.approx((nine + ten) / 2, abs=1)
+    assert end == pytest.approx(eleven, abs=1)
+    start, end = bounds(agenda.get_by_role("button", name="Inglese"))
+    assert start == pytest.approx(eleven, abs=1)
+    assert end == pytest.approx(eleven + (noon - eleven) * 0.75, abs=1)
+
 
 def assert_centered(dialog, page: Page) -> None:
     expect(dialog).to_be_visible()
